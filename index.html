@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ফার্মেসি POS ডেমো</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work — a shipped pharmacy counter app shown to an owner
+   IDEA the pharmacy's own counter software: green-cross signage, rack labels, thermal receipts
+   PICTURE the working app itself; POS and dashboard are the picture
+   COLOUR deep pharmacy green sidebar, white panels, coral for danger, amber for warning
+   TYPE Hind Siliguri (common in Bangladeshi apps) for everything
+   LAYOUT laptop: sidebar + workspace; phone: top scrolling nav, stacked panels */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef3f1,#0d1715);--panel:light-dark(#ffffff,#15221f);--ink:light-dark(#14211e,#e6efec);--mute:light-dark(#5d6b67,#9fb0ab);
+--line:light-dark(#dbe4e1,#263632);--soft:light-dark(#f4f8f6,#1b2a26);--g:#0b6b5c;--g2:light-dark(#084c42,#7fd3c1);--gs:light-dark(#e2f2ee,#163a33);
+--side:#073f37;--red:#d6453d;--rs:light-dark(#fdeceb,#3a1c1a);--amb:#b86e00;--as:light-dark(#fff3dc,#3a2c12);--ok:#1c8a4a;--os:light-dark(#e5f5ec,#16301f);--blue:#2563a8}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Hind Siliguri","Noto Sans Bengali",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);height:100%}
+.side{background:var(--side);color:#d7efe9;display:flex;flex-direction:column;overflow:auto}
+.brand{display:flex;gap:10px;align-items:center;padding:16px 16px 12px}
+.cross{width:34px;height:34px;flex:none;position:relative}
+.cross:before,.cross:after{content:"";position:absolute;background:#5fe0c4;border-radius:3px}
+.cross:before{left:12px;top:2px;width:10px;height:30px}.cross:after{top:12px;left:2px;width:30px;height:10px}
+.brand b{display:block;color:#fff;font-size:16px;line-height:1.2}.brand small{color:#9fd8cb;font-size:12.5px}
+.nav{display:flex;flex-direction:column;padding:6px 8px;gap:2px}
+.nav a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;color:#d7efe9;text-decoration:none;font-weight:500;min-height:42px}
+.nav a .n{width:24px;height:24px;border-radius:6px;background:rgba(255,255,255,.1);display:grid;place-items:center;font-size:13px;flex:none}
+.nav a:hover{background:rgba(255,255,255,.07)}
+.nav a.on{background:#0f8c78;color:#fff}.nav a.on .n{background:rgba(255,255,255,.22)}
+.nav a .lk{margin-left:auto;font-size:12px;opacity:.8}
+.side .foot{margin-top:auto;padding:14px 16px;font-size:12.5px;color:#9fd8cb;border-top:1px solid rgba(255,255,255,.1)}
+.main{display:flex;flex-direction:column;overflow:auto;height:100%}
+.top{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+.top h1{font-size:20px;margin:0;line-height:1.2}
+.top .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:3px 10px;font-size:13px;font-weight:600;white-space:nowrap}
+.pill.g{background:var(--os);color:var(--ok)}.pill.r{background:var(--rs);color:var(--red)}.pill.a{background:var(--as);color:var(--amb)}.pill.b{background:var(--gs);color:var(--g2)}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+.view{padding:18px 20px 40px}
+.vh{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin-bottom:14px}
+.vh h2{margin:0;font-size:26px;line-height:1.1;letter-spacing:-.01em}.vh p{margin:2px 0 0;color:var(--mute)}
+.vh .sp{flex:1}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h3{margin:0 0 10px;font-size:16.5px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi .l{color:var(--mute);font-size:13.5px}.kpi .v{font-size:clamp(20px,2.4vw,27px);font-weight:700;line-height:1.2;white-space:nowrap}.kpi .s{font-size:13px;margin-top:2px}
+.btn{border:1px solid var(--g);background:var(--panel);color:var(--g2);border-radius:8px;padding:7px 13px;min-height:40px;cursor:pointer;font-weight:600;white-space:nowrap}
+.btn:hover{background:var(--gs)}.btn.p{background:var(--g);color:#fff}.btn.p:hover{background:#09594c}
+.btn.r{border-color:var(--red);color:var(--red)}.btn.sm{min-height:32px;padding:3px 10px;font-size:13.5px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.nav a:focus-visible{outline:3px solid #5fe0c4;outline-offset:1px}
+input,select{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 10px;min-height:40px;font-size:16px;width:100%}
+label{font-size:13.5px;color:var(--mute);display:block}
+label input,label select{margin-top:3px;color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.row>*{flex:1 1 140px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:14px;background:var(--panel)}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{background:var(--soft);font-weight:600;font-size:13.5px;color:var(--mute);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mute{color:var(--mute)}.red{color:var(--red)}.amb{color:var(--amb)}.ok{color:var(--ok)}
+.tag{display:inline-block;border-radius:6px;padding:0 7px;font-size:12.5px;font-weight:600;white-space:nowrap;line-height:1.7}
+.tag.r{background:var(--rs);color:var(--red)}.tag.a{background:var(--as);color:var(--amb)}.tag.g{background:var(--os);color:var(--ok)}.tag.b{background:var(--gs);color:var(--g2)}.tag.n{background:var(--soft);color:var(--mute)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:5px 14px;min-height:38px;cursor:pointer;font-weight:600;color:var(--mute)}
+.tabs button.on{background:var(--g);border-color:var(--g);color:#fff}
+.msg{border-radius:8px;padding:8px 12px;font-size:14px;margin:8px 0}
+.msg.r{background:var(--rs);color:var(--red)}.msg.a{background:var(--as);color:var(--amb)}.msg.g{background:var(--os);color:var(--ok)}
+/* POS */
+.pos{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:start}
+.sbox{position:relative}
+.sbox input{font-size:17px;border:2px solid var(--g);min-height:46px;padding-left:12px}
+.sug{position:absolute;left:0;right:0;top:100%;z-index:4;background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-top:4px;box-shadow:0 8px 24px rgba(0,0,0,.12);overflow:hidden}
+.sug div{display:flex;gap:10px;justify-content:space-between;padding:8px 12px;cursor:pointer;border-bottom:1px solid var(--line)}
+.sug div.on,.sug div:hover{background:var(--gs)}
+.cart td input,.cart td select{min-height:34px;padding:3px 6px;font-size:15px}
+.cart .q{width:64px}.cart .pr{width:84px}
+.tot>div{display:flex;justify-content:space-between;padding:4px 0}
+.tot .g{font-size:24px;font-weight:700;border-top:1px solid var(--line);margin-top:6px;padding-top:8px}
+.pay{display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px 8px;align-items:center;margin-top:8px}
+.pay input{min-height:36px}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.keys .btn{width:100%}.keys .big{grid-column:span 2;min-height:50px;font-size:17px}
+kbd{font:600 11.5px ui-monospace,monospace;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--mute)}
+.btn.p kbd{background:rgba(255,255,255,.2);color:#fff;border-color:transparent}
+.bars{display:flex;align-items:flex-end;gap:8px;height:150px;padding-top:18px}
+.bars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+.bars i{display:block;width:100%;background:#7cc8b8;border-radius:5px 5px 0 0;position:relative}
+.bars div:last-child i{background:var(--g)}
+.bars span{font-size:12.5px;color:var(--mute);white-space:nowrap}
+.bars b{font-size:11.5px;font-weight:600;white-space:nowrap}
+.hbar{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+.hbar .t{height:12px;background:var(--soft);border-radius:6px;overflow:hidden}.hbar .t i{display:block;height:100%;background:var(--g);border-radius:6px}
+.modal{position:fixed;inset:0;background:rgba(5,20,17,.55);display:none;align-items:flex-start;justify-content:center;z-index:20;padding:5vh 12px;overflow:auto}
+.modal.on{display:flex}
+.mbox{background:var(--panel);border-radius:14px;max-width:640px;width:100%;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.mbox h3{margin:0 0 10px;font-size:20px}
+.mbox .act{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap}
+.rcpt{background:#fff;color:#111;font:13px/1.45 "Hind Siliguri",monospace;max-width:310px;margin:0 auto;padding:14px 16px;border:1px dashed #bbb}
+.rcpt .c{text-align:center}.rcpt hr{border:0;border-top:1px dashed #999;margin:6px 0}
+.rcpt table{background:none;font-size:12.5px}.rcpt td,.rcpt th{border:0;padding:1px 0;color:#111;background:none}
+.feat h4{margin:12px 0 6px;font-size:15.5px}
+.feat a{display:flex;gap:8px;padding:5px 8px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:14.5px}
+.feat a:hover{background:var(--gs)}.feat a:before{content:"✓";color:var(--ok);font-weight:700}
+.toast{position:fixed;right:16px;bottom:16px;background:#0b3b34;color:#fff;padding:10px 16px;border-radius:10px;z-index:30;opacity:0;transform:translateY(10px);transition:.25s;max-width:340px}
+.toast.on{opacity:1;transform:none}
+.lock{text-align:center;padding:50px 20px}.lock b{display:block;font-size:20px;margin-bottom:6px}
+.den{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:6px}
+.den label{display:flex;align-items:center;gap:6px;color:var(--ink);white-space:nowrap}.den input{flex:1 1 50px}.den input{min-height:34px;padding:3px 6px}
+.lang{display:inline-flex;border:1px solid var(--g);border-radius:99px;overflow:hidden}
+.lang button{border:0;background:var(--panel);color:var(--g2);padding:4px 12px;min-height:34px;cursor:pointer;font-weight:700;font-size:13.5px}
+.lang button.on{background:var(--g);color:#fff}
+@media(max-width:1100px){.pos{grid-template-columns:minmax(0,1fr)}.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.side{flex-direction:row;overflow-x:auto}.brand{padding:8px 12px}.brand small,.side .foot{display:none}.nav{flex-direction:row;padding:6px;flex:none}.nav a{white-space:nowrap;flex:none}.brand{flex:none}.brand b{white-space:nowrap}.g3,.g2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.view{padding:14px 12px 40px}.top{padding:8px 12px}.g4{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}table{font-size:13px}th,td{padding:6px 6px}.vh h2{font-size:22px}.hbar{grid-template-columns:84px minmax(0,1fr) auto}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="side">
+<div class="brand"><div class="cross"></div><div><b id="shopSide">শিফা ফার্মেসি</b><small id="brandSub">POS ও ইনভেন্টরি</small></div></div>
+<nav class="nav" id="nav"></nav>
+<div class="foot" id="foot"></div>
+</aside>
+<div class="main">
+<header class="top">
+<h1 id="vtitle">ড্যাশবোর্ড</h1>
+<span class="pill b" id="today"></span>
+<span class="sp"></span>
+<div class="lang" role="group" aria-label="Language"><button data-lang="bn">বাংলা</button><button data-lang="en">EN</button></div>
+<button class="pill g" id="net" style="border:0;cursor:pointer"><span class="dot"></span><span id="netTxt"></span></button>
+<label style="display:flex;align-items:center;gap:6px;margin:0"><span id="roleLbl">ভূমিকা</span> <select id="role" style="width:auto;min-height:36px"></select></label>
+<button class="btn p sm" id="featBtn"></button>
+</header>
+<main class="view" id="view"></main>
+</div>
+</div>
+<div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tk=(n,d=0)=>'৳'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const t0=new Date();t0.setHours(0,0,0,0);
+const D=n=>new Date(t0.getTime()+n*864e5);
+const dd=d=>Math.round((d-t0)/864e5);
+const my=d=>String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getFullYear()).slice(2);
+const now=()=>new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+const r2=n=>Math.round(n*100)/100;
+let lang='bn';try{lang=localStorage.getItem('pmsLang')||'bn'}catch(e){}
+const L=(b,e)=>lang==='en'?e:b;
+const N=x=>Array.isArray(x)?L(x[0],x[1]):x;
+const NE=x=>esc(N(x));
+
+/* ---------- sample data ---------- */
+const S={shop:'শিফা ফার্মেসি',addr:'মিরপুর-১০, ঢাকা',lic:'DL-RTL-000000',phone:'01700-000000',online:true,role:'owner',user:['মালিক','Owner'],
+lastBackup:['গতকাল রাত 11:00','Yesterday 11:00 PM'],held:[],cart:[],cust:0,disc:0,rx:false,pay:{cash:0,bkash:0,bkashRef:'',nagad:0,rocket:0,card:0},
+shopDef:true,inv:1248,opening:2000,counted:null,closed:false,audit:[],returns:[],losses:4200};
+const CO=[['আলফা ফার্মা','Alpha Pharma'],['নোভা ল্যাবস','Nova Labs'],['সানরাইজ ফার্মা','Sunrise Pharma'],['মেডিকো হেলথ','Medico Health']];
+const TAB=['ট্যাবলেট','Tablet'],CAP=['ক্যাপসুল','Capsule'],SYR=['সিরাপ','Syrup'],tb=['ট্যাব','tab'],cp=['ক্যাপ','cap'],bt=['বোতল','bottle'];
+const M=[
+{id:1,n:'ParaX 500',g:'Paracetamol 500mg',f:TAB,c:0,u:tb,st:10,bx:10,rk:'A-1',min:300,bc:'8941100500011',rx:0,ab:0,cold:0,s30:2400,b:[{no:'P2312',e:12,mrp:1.2,cost:.85,q:30},{no:'P2401',e:290,mrp:1.2,cost:.8,q:1200}]},
+{id:2,n:'OmeGo 20',g:'Omeprazole 20mg',f:CAP,c:1,u:cp,st:10,bx:5,rk:'B-2',min:100,bc:'8941100500028',rx:1,ab:0,cold:0,s30:900,b:[{no:'O118',e:210,mrp:7,cost:5.76,q:340}]},
+{id:3,n:'Omezol 20',g:'Omeprazole 20mg',f:CAP,c:2,u:cp,st:10,bx:10,rk:'B-2',min:60,bc:'8941100500035',rx:1,ab:0,cold:0,s30:260,b:[{no:'Z551',e:400,mrp:6.5,cost:5.4,q:120}]},
+{id:4,n:'Amoxi-K 500',g:'Amoxicillin 500mg',f:CAP,c:0,u:cp,st:6,bx:5,rk:'C-1',min:60,bc:'8941100500042',rx:1,ab:1,cold:0,s30:240,b:[{no:'A0912',e:330,mrp:15,cost:12.2,q:84}]},
+{id:5,n:'Moxin 500',g:'Amoxicillin 500mg',f:CAP,c:3,u:cp,st:6,bx:10,rk:'C-1',min:60,bc:'8941100500059',rx:1,ab:1,cold:0,s30:180,b:[{no:'MX20',e:300,mrp:14,cost:11.5,q:0}]},
+{id:6,n:'Insu-N 10ml',g:'Human Insulin',f:['ভায়াল','Vial'],c:1,u:['ভায়াল','vial'],st:1,bx:1,rk:['ফ্রিজ','Fridge'],min:5,bc:'8941100500066',rx:1,ab:0,cold:1,s30:14,b:[{no:'I77',e:150,mrp:480,cost:410,q:8}]},
+{id:7,n:'CoughEase 100ml',g:'Dextromethorphan',f:SYR,c:2,u:bt,st:1,bx:1,rk:'D-3',min:10,bc:'8941100500073',rx:0,ab:0,cold:0,s30:40,b:[{no:'C221',e:570,mrp:85,cost:68,q:24}]},
+{id:8,n:'Vita-B 200ml',g:'Vitamin B complex',f:SYR,c:3,u:bt,st:1,bx:1,rk:'D-1',min:10,bc:'8941100500080',rx:0,ab:0,cold:0,s30:12,b:[{no:'V118',e:19,mrp:120,cost:96,q:6}]},
+{id:9,n:'Calci-D',g:'Calcium + Vitamin D3',f:TAB,c:0,u:tb,st:10,bx:3,rk:'A-4',min:90,bc:'8941100500097',rx:0,ab:0,cold:0,s30:300,b:[{no:'CD77',e:28,mrp:12,cost:9.6,q:45},{no:'CD90',e:500,mrp:12,cost:9.6,q:150}]},
+{id:10,n:'Losar 50',g:'Losartan 50mg',f:TAB,c:1,u:tb,st:10,bx:10,rk:'E-2',min:100,bc:'8941100500103',rx:1,ab:0,cold:0,s30:420,b:[{no:'L301',e:80,mrp:8,cost:6.6,q:60}]},
+{id:11,n:'Metfo 500',g:'Metformin 500mg',f:TAB,c:2,u:tb,st:10,bx:10,rk:'E-1',min:200,bc:'8941100500110',rx:1,ab:0,cold:0,s30:1100,b:[{no:'M88',e:365,mrp:4,cost:3.2,q:520}]},
+{id:12,n:'Gastro-L 200ml',g:'Antacid suspension',f:['সাসপেনশন','Suspension'],c:3,u:bt,st:1,bx:1,rk:'D-2',min:8,bc:'8941100500127',rx:0,ab:0,cold:0,s30:20,b:[{no:'G12',e:-5,mrp:90,cost:72,q:4},{no:'G19',e:220,mrp:90,cost:72,q:18}]},
+{id:13,n:'Fexo 120',g:'Fexofenadine 120mg',f:TAB,c:0,u:tb,st:10,bx:5,rk:'A-2',min:50,bc:'8941100500134',rx:0,ab:0,cold:0,s30:150,b:[{no:'F40',e:260,mrp:9,cost:7.2,q:35}]},
+{id:14,n:'Rabe 20',g:'Rabeprazole 20mg',f:TAB,c:1,u:tb,st:10,bx:5,rk:'B-3',min:50,bc:'8941100500141',rx:1,ab:0,cold:0,s30:0,ls:74,b:[{no:'R11',e:-20,mrp:7,cost:5.6,q:20},{no:'R15',e:480,mrp:7,cost:5.6,q:150}]}];
+M.forEach(m=>m.b.forEach(b=>b.ex=D(b.e)));
+const OB=['পূর্বের পাওনা','Opening balance'];
+const DEPOT=['কোম্পানি ডিপো','Company depot'];
+const SUP=[
+{id:1,n:['আলফা ফার্মা — ঢাকা ডিপো','Alpha Pharma — Dhaka Depot'],c:0,t:DEPOT,rep:['জাহিদ হাসান','Zahid Hasan'],ph:'01700-000101',due:42500,rd:30,led:[[OB,42500,0]]},
+{id:2,n:['নোভা ল্যাবস — মিরপুর ডিপো','Nova Labs — Mirpur Depot'],c:1,t:DEPOT,rep:['তানভীর আলম','Tanvir Alam'],ph:'01700-000102',due:38200,rd:45,led:[[OB,38200,0]]},
+{id:3,n:['সানরাইজ ফার্মা — ডিপো','Sunrise Pharma — Depot'],c:2,t:DEPOT,rep:['ফারুক হোসেন','Faruk Hossain'],ph:'01700-000103',due:21600,rd:30,led:[[OB,21600,0]]},
+{id:4,n:['মেডিকো ডিস্ট্রিবিউটর্স','Medico Distributors'],c:3,t:['ডিস্ট্রিবিউটর','Distributor'],rep:['রাশেদ খান','Rashed Khan'],ph:'01700-000104',due:10000,rd:0,led:[[OB,10000,0]]}];
+const PH=[{m:2,s:2,d:-40,c:5.76},{m:2,s:4,d:-75,c:5.95},{m:1,s:1,d:-20,c:.8},{m:1,s:4,d:-60,c:.86},{m:11,s:3,d:-30,c:3.2},{m:11,s:4,d:-90,c:3.35},{m:4,s:1,d:-35,c:12.2},{m:4,s:4,d:-70,c:12.6}];
+const C=[
+{id:0,n:['সাধারণ গ্রাহক (Walk-in)','Walk-in customer'],ph:'',due:0,lim:0,od:0,led:[]},
+{id:1,n:['করিম সাহেব','Karim Saheb'],ph:'01711-111111',due:1200,lim:3000,od:12},
+{id:2,n:['রহিমা বেগম','Rahima Begum'],ph:'01711-222222',due:4800,lim:5000,od:45},
+{id:3,n:['জামাল উদ্দিন','Jamal Uddin'],ph:'01711-333333',due:9600,lim:10000,od:75},
+{id:4,n:['সালমা খাতুন','Salma Khatun'],ph:'01711-444444',due:2300,lim:4000,od:8},
+{id:5,n:['মিজানুর রহমান','Mizanur Rahman'],ph:'01711-555555',due:6500,lim:8000,od:64},
+{id:6,n:['নাসির আহমেদ','Nasir Ahmed'],ph:'01711-666666',due:0,lim:3000,od:0},
+{id:7,n:['শাহানা পারভীন','Shahana Parvin'],ph:'01711-777777',due:3400,lim:5000,od:33}];
+C.forEach(c=>{if(c.id)c.led=c.due?[[[my(D(-c.od))+' পর্যন্ত পূর্বের বাকি','Previous due up to '+my(D(-c.od))],c.due,0]]:[]});
+const RUBEL=['রুবেল','Rubel'],SUMI=['সুমি','Sumi'],SUMON=['সুমন','Sumon'];
+const INV=[
+{no:'S-01245',t:'10:12',cu:1,user:RUBEL,items:[{m:1,unit:'st',qty:5,price:12,al:[['P2401',50,.8]]},{m:7,unit:'pc',qty:1,price:85,al:[['C221',1,68]]}],disc:0,total:145,pay:{cash:145},due:0},
+{no:'S-01246',t:'11:40',cu:0,user:RUBEL,items:[{m:6,unit:'pc',qty:1,price:480,al:[['I77',1,410]]}],disc:0,total:480,pay:{bkash:480},due:0},
+{no:'S-01247',t:'12:05',cu:4,user:SUMI,items:[{m:4,unit:'st',qty:2,price:90,al:[['A0912',12,12.2]]}],disc:0,total:180,pay:{cash:180},due:0}];
+const T={sales:23890,cogs:20150,bills:82,m:{cash:15900,bkash:5200,nagad:1800,rocket:0,card:990},dueColl:0,refund:0,supCash:0};
+const EXC=[['ভাড়া','Rent'],['বেতন','Salary'],['বিদ্যুৎ','Electricity'],['ডেলিভারি','Delivery'],['চা-নাস্তা','Tea & snacks'],['অন্যান্য','Other']];
+const EXP=[{c:4,a:150,n:['কর্মীদের','For staff'],t:'09:30'},{c:3,a:200,n:['হোম ডেলিভারি','Home delivery'],t:'13:10'}];
+const MON={sales:412600,cogs:346500,exp:47000,purch:358000};
+const WEEK=[19800,22400,20900,26100,23300,28700];
+const CASHIER=['ক্যাশিয়ার','Cashier'],PHARM=['ফার্মাসিস্ট','Pharmacist'];
+const EMP=[[RUBEL,CASHIER,41,10400],[SUMI,CASHIER,33,9120],[SUMON,PHARM,8,4370]];
+const ROLES={owner:{l:['মালিক','Owner'],disc:100,adj:1,ret:1,rep:1,users:1,cost:1,pur:1},manager:{l:['ম্যানেজার','Manager'],disc:10,adj:1,ret:1,rep:1,users:0,cost:1,pur:1},pharmacist:{l:PHARM,disc:5,adj:0,ret:1,rep:0,users:0,cost:0,pur:1},cashier:{l:CASHIER,disc:2,adj:0,ret:0,rep:0,users:0,cost:0,pur:0}};
+const R=()=>ROLES[S.role];
+const NAV=[['home',['ড্যাশবোর্ড','Dashboard'],'◧'],['pos',['বিক্রয় কাউন্টার','Sales counter (POS)'],'1'],['stock',['ঔষধ, ব্যাচ ও মেয়াদ','Medicines, batch & expiry'],'2'],['purchase',['ক্রয় ও সাপ্লায়ার','Purchase & suppliers'],'3'],['customers',['গ্রাহক ও বাকি','Customers & dues'],'4'],['returns',['ফেরত ও নষ্ট মাল','Returns & damage'],'5'],['dayclose',['দিন শেষ ও খরচ','Day close & expenses'],'6'],['reports',['রিপোর্ট ও লাভ','Reports & profit'],'7'],['security',['ব্যবহারকারী ও নিরাপত্তা','Users & security'],'8']];
+const NEED={purchase:'pur',reports:'rep',security:'users'};
+const FEAT=[
+['pos',['১. বিক্রয় কাউন্টার (POS)','1. Sales counter (POS)'],[['বারকোড স্ক্যান অথবা ব্র্যান্ড/জেনেরিক নাম লিখে খোঁজা','Search by barcode scan or brand/generic name'],['বক্স, পাতা (strip) ও পিস — যেকোনো এককে বিক্রি','Sell in any unit — box, strip or piece'],['দাম স্বয়ংক্রিয়ভাবে MRP অনুযায়ী; MRP-র বেশি দামে বিক্রি আটকাবে','Price set from MRP automatically; selling above MRP is blocked'],['নগদ, বিকাশ, নগদ, রকেট, কার্ড — এক বিলে একাধিক পদ্ধতি','Cash, bKash, Nagad, Rocket, card — several methods in one bill'],['আংশিক পরিশোধ ও বাকিতে বিক্রি','Partial payment and credit (baki) sales'],['অনুমতি অনুযায়ী ডিসকাউন্ট (কর্মচারীভিত্তিক সীমা)','Discount by permission (limit per staff role)'],['থার্মাল প্রিন্টারে রসিদ (দোকানের নাম, লাইসেন্স নম্বরসহ)','Thermal printer receipt (with shop name and licence no.)'],['বিল সাময়িক রেখে পরের গ্রাহক ধরা (Hold)','Hold a bill and serve the next customer'],['প্রেসক্রিপশন লাগে বা অ্যান্টিবায়োটিক — এমন ঔষধে সতর্কবার্তা','Warning for prescription-only and antibiotic medicines'],['স্টক না থাকলে একই জেনেরিকের বিকল্প ব্র্যান্ড দেখাবে','Out of stock? Shows other brands of the same generic']]],
+['stock',['২. ঔষধের তালিকা, ব্যাচ ও মেয়াদ','2. Medicine list, batch & expiry'],[['ব্র্যান্ড, জেনেরিক, শক্তি, কোম্পানি ও ধরন','Brand, generic, strength, company and form'],['প্যাক কাঠামো: ১ বক্স = কত পাতা, ১ পাতা = কত পিস','Pack structure: 1 box = how many strips, 1 strip = how many pieces'],['প্রতিটি ব্যাচের নম্বর, মেয়াদ, MRP ও ক্রয়মূল্য আলাদা','Separate batch no., expiry, MRP and cost for every batch'],['৯০/৬০/৩০ দিনের মেয়াদ-সতর্কতা তালিকা','90/60/30-day expiry alert lists'],['মেয়াদোত্তীর্ণ ব্যাচ স্বয়ংক্রিয়ভাবে বিক্রয়-অযোগ্য','Expired batches automatically blocked from sale'],['র‍্যাক/তাক নম্বর — কোথায় রাখা আছে সহজে খোঁজা','Rack/shelf number — find where each item is kept'],['Excel থেকে ঔষধের তালিকা একবারে তোলা','Import the whole medicine list from Excel'],['ন্যূনতম স্টক সীমা ও কম-স্টক সতর্কতা','Minimum stock level and low-stock alerts']]],
+['purchase',['৩. ক্রয় ও সাপ্লায়ার','3. Purchase & suppliers'],[['কোম্পানি/ডিপোর ইনভয়েস হুবহু এন্ট্রি','Enter company/depot invoices exactly as printed'],['ফ্রি/বোনাস মাল, লাইন ডিসকাউন্ট ও ইনভয়েস ডিসকাউন্ট','Free/bonus goods, line discount and invoice discount'],['ফ্রি মাল ধরে প্রতি পিসের প্রকৃত ক্রয়মূল্য স্বয়ংক্রিয় হিসাব','True cost per piece calculated automatically, including free goods'],['একই ইনভয়েস দুবার এন্ট্রি আটকাবে','Blocks entering the same invoice twice'],['সাপ্লায়ারভিত্তিক পাওনা, আংশিক পরিশোধ ও লেজার','Supplier-wise dues, partial payments and ledger'],['কম-স্টক দেখে কোম্পানিভিত্তিক অর্ডার তালিকা','Company-wise order list from low stock'],['কোন ঔষধ কোন সাপ্লায়ার থেকে কত দামে এসেছে — তুলনা','Compare what each supplier charged for a medicine'],['প্রতিনিধির নাম ও ফোন নম্বর সংরক্ষণ','Save representative name and phone number']]],
+['customers',['৪. গ্রাহক ও বাকির খাতা','4. Customers & credit book'],[['মোবাইল নম্বর দিয়ে গ্রাহক খোঁজা','Find customers by mobile number'],['বাকিতে বিক্রি ও পরে আংশিক/পুরো আদায়','Credit sales, then partial or full collection'],['গ্রাহকপ্রতি বাকির সীমা (Credit limit)','Credit limit per customer'],['কতদিনের বাকি — ০–৩০, ৩১–৬০, ৬০+ দিন হিসাবে তালিকা','Due ageing — 0–30, 31–60, 60+ days'],['গ্রাহকের বাকির স্টেটমেন্ট প্রিন্ট','Print customer due statement'],['কাউন্টারেই গ্রাহকের বর্তমান বকেয়া দেখা','See the customer\'s current due right at the counter']]],
+['returns',['৫. ফেরত, নষ্ট ও মেয়াদোত্তীর্ণ মাল','5. Returns, damaged & expired goods'],[['গ্রাহকের ফেরত — মূল রসিদ থেকে, সঠিক টাকা ফেরত','Customer returns from the original receipt, with correct refund'],['খোলা বা ঠিকমতো সংরক্ষিত নয় এমন ঔষধ আবার বিক্রিতে যাবে না','Opened or badly stored medicine never goes back on sale'],['কোম্পানিকে ফেরত (মেয়াদোত্তীর্ণ, ক্ষতিগ্রস্ত, ভুল মাল)','Return to company (expired, damaged, wrong goods)'],['কোম্পানির কাছে ফেরতের ক্রেডিট পাওনার সাথে সমন্বয়','Return credit adjusted against company dues'],['ভাঙা/নষ্ট মাল কারণসহ বাদ দেওয়া — লোকসান হিসাবে রিপোর্টে','Write off broken/damaged goods with a reason — shown as loss'],['স্টক গণনা ও কারণসহ সমন্বয় (Stock adjustment)','Stock count and adjustment with reason']]],
+['dayclose',['৬. দিন শেষের হিসাব ও খরচ','6. Day-end cash & expenses'],[['দিনের শুরুতে খুচরা টাকা (Opening cash) এন্ট্রি','Opening cash entry at the start of the day'],['দিন শেষে প্রত্যাশিত ক্যাশ বনাম গোনা ক্যাশ','Expected cash vs counted cash at day end'],['পার্থক্য হলে কারণ লেখা বাধ্যতামূলক','Reason required when there is a difference'],['দোকানের খরচ: ভাড়া, বেতন, বিদ্যুৎ, ডেলিভারি ইত্যাদি','Shop expenses: rent, salary, electricity, delivery etc.'],['নগদ/বিকাশ/নগদ/কার্ড আলাদা মোট','Separate totals for cash/bKash/Nagad/card'],['দিনের সারসংক্ষেপ প্রিন্ট','Print the day summary']]],
+['reports',['৭. রিপোর্ট ও লাভ-ক্ষতি','7. Reports & profit/loss'],[['দৈনিক/মাসিক বিক্রি ও ক্রয়','Daily/monthly sales and purchases'],['প্রকৃত লাভ: বিক্রি − বিক্রিত মালের প্রকৃত ক্রয়মূল্য','True profit: sales − actual cost of goods sold'],['খরচ ও নষ্ট মাল বাদ দিয়ে নিট লাভ','Net profit after expenses and damaged goods'],['ঔষধভিত্তিক ও কোম্পানিভিত্তিক লাভ','Medicine-wise and company-wise profit'],['বর্তমান স্টকের মূল্য (ক্রয়মূল্যে ও MRP-তে)','Current stock value (at cost and at MRP)'],['বেশি বিক্রিত ও দীর্ঘদিন অবিক্রিত (dead stock) আইটেম','Best sellers and long-unsold (dead stock) items'],['কর্মচারীভিত্তিক বিক্রি','Sales by employee'],['রিপোর্ট প্রিন্ট ও Excel/PDF-এ নেওয়া','Print reports and export to Excel/PDF']]],
+['security',['৮. ব্যবহারকারী, নিরাপত্তা ও ব্যাকআপ','8. Users, security & backup'],[['মালিক, ম্যানেজার, ফার্মাসিস্ট, ক্যাশিয়ার — আলাদা অনুমতি','Owner, manager, pharmacist, cashier — separate permissions'],['প্রত্যেকের আলাদা লগইন ও পাসওয়ার্ড','Separate login and password for everyone'],['দাম, ডিসকাউন্ট, ফেরত ও স্টক পরিবর্তনের রেকর্ড (কে, কখন, কী)','Record of price, discount, return and stock changes (who, when, what)'],['সম্পন্ন বিল মুছে ফেলা যাবে না — শুধু ফেরতের মাধ্যমে সংশোধন','Completed bills cannot be deleted — only corrected through a return'],['প্রতিদিন স্বয়ংক্রিয় ব্যাকআপ','Automatic daily backup'],['দ্বিতীয় স্থানে (পেনড্রাইভ/ক্লাউড) ব্যাকআপের কপি','Second backup copy (pen drive/cloud)'],['একই দোকানে একাধিক কাউন্টার একসাথে চালানো যাবে','Several counters in one shop at the same time'],['দোকানের কম্পিউটারে চলবে — ইন্টারনেট না থাকলেও বিক্রি থামবে না','Runs on the shop computer — sales continue without internet']]]];
+
+/* ---------- helpers ---------- */
+const sell=m=>m.b.filter(b=>b.e>0&&b.q>0).sort((a,b)=>a.e-b.e);
+const stockQ=m=>sell(m).reduce((s,b)=>s+b.q,0);
+const fac=(m,u)=>u==='bx'?m.st*m.bx:u==='st'?m.st:1;
+const uname=(m,u)=>u==='bx'?L('বক্স','box'):u==='st'?(m.st>1?L('পাতা','strip'):N(m.u)):N(m.u);
+const packTxt=m=>m.st>1?L(`1 বক্স = ${m.bx} পাতা × ${m.st} ${N(m.u)}`,`1 box = ${m.bx} strips × ${m.st} ${N(m.u)}`):`1 ${N(m.u)}`;
+const qtyTxt=(m,q)=>m.st>1?`${q} ${N(m.u)} <span class="mute">(${Math.floor(q/m.st)} ${L('পাতা','strips')}${q%m.st?' + '+q%m.st:''})</span>`:`${q} ${N(m.u)}`;
+const dys=e=>L(`${e} দিন`,`${e} days`);
+const expTag=e=>e<=0?`<span class="tag r">${L('মেয়াদোত্তীর্ণ','Expired')}</span>`:e<=30?`<span class="tag r">${dys(e)}</span>`:e<=90?`<span class="tag a">${dys(e)}</span>`:`<span class="tag g">${dys(e)}</span>`;
+const ageTag=d=>`<span class="tag ${d>60?'r':d>30?'a':'g'}">${dys(d)}</span>`;
+const mrpOf=m=>(sell(m)[0]||m.b[m.b.length-1]).mrp;
+const med=id=>M.find(m=>m.id===id);
+const log=(a,d)=>{S.audit.unshift({t:now(),u:S.user,a,d});};
+let tt;const toast=s=>{const e=$('#toast');e.textContent=N(s);e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2600)};
+const modal=h=>{$('#mbox').innerHTML=h;$('#modal').classList.add('on')};
+const close=()=>$('#modal').classList.remove('on');
+const totalDue=()=>C.reduce((s,c)=>s+c.due,0);
+const supDue=()=>SUP.reduce((s,c)=>s+c.due,0);
+const copy=txt=>{try{navigator.clipboard.writeText(txt).then(()=>toast(['কপি হয়েছে — Excel-এ পেস্ট করুন','Copied — paste into Excel']),()=>toast(['কপি করা যায়নি','Could not copy']))}catch(e){toast(['কপি করা যায়নি','Could not copy'])}};
+const PM={cash:['নগদ','Cash'],bkash:['বিকাশ','bKash'],nagad:['নগদ (Nagad)','Nagad'],rocket:['রকেট','Rocket'],card:['কার্ড','Card']};
+const dt=()=>new Date().toLocaleDateString('en-GB');
+const okBtn=()=>`<div class="act"><button class="btn p" data-act="close">${L('ঠিক আছে','OK')}</button></div>`;
+const cancel=()=>`<button class="btn" data-act="close">${L('বাতিল','Cancel')}</button>`;
+
+function alloc(){
+  const left={};M.forEach(m=>sell(m).forEach(b=>left[m.id+'|'+b.no]=b.q));
+  S.cart.forEach(l=>{const m=med(l.m);let need=l.qty*fac(m,l.unit);l.al=[];
+    for(const b of sell(m)){const k=m.id+'|'+b.no;const take=Math.min(need,left[k]);if(take>0){l.al.push([b.no,take,b.cost,b.e]);left[k]-=take;need-=take}if(!need)break}
+    l.short=need;l.max=r2(mrpOf(m)*fac(m,l.unit));});
+}
+function totals(){alloc();const sub=S.cart.reduce((s,l)=>s+l.qty*l.price,0);const disc=Math.min(S.disc,sub);const net=r2(sub-disc);
+  const p=S.pay;const paid=r2(+p.cash+ +p.bkash+ +p.nagad+ +p.rocket+ +p.card);return{sub,disc,net,paid,due:r2(net-paid)}}
+
+/* ---------- views ---------- */
+const V={};
+V.home=()=>{
+  const exp30=[];M.forEach(m=>m.b.forEach(b=>{if(b.q>0&&b.e<=30)exp30.push([m,b])}));exp30.sort((a,b)=>a[1].e-b[1].e);
+  const low=M.filter(m=>stockQ(m)<m.min);
+  const aging=C.filter(c=>c.due>0).sort((a,b)=>b.od-a.od).slice(0,5);
+  const wk=[...WEEK,T.sales];const mx=Math.max(...wk);
+  const lbl=wk.map((_,i)=>i===6?L('আজ','Today'):D(i-6).toLocaleDateString(L('bn-BD','en-GB'),{weekday:'short'}));
+  return `<div class="vh"><div><h2>${L('আজ দোকানের অবস্থা','Shop status today')}</h2><p>${esc(S.shop)} · ${L('কাউন্টার ১ ও ২ চালু','Counters 1 & 2 open')}</p></div></div>
+  <div class="grid g4">
+   <div class="card kpi"><div class="l">${L('আজকের বিক্রি','Sales today')}</div><div class="v">${tk(T.sales)}</div><div class="s ok">${L(`${T.bills}টি বিল`,`${T.bills} bills`)}</div></div>
+   <div class="card kpi"><div class="l">${L('আজকের লাভ (প্রকৃত ক্রয়মূল্যে)','Profit today (at true cost)')}</div><div class="v">${tk(T.sales-T.cogs)}</div><div class="s mute">${L('মার্জিন','Margin')} ${(100*(T.sales-T.cogs)/T.sales).toFixed(1)}%</div></div>
+   <div class="card kpi"><div class="l">${L('গ্রাহকের মোট বাকি','Total customer dues')}</div><div class="v">${tk(totalDue())}</div><div class="s amb">${L(`${C.filter(c=>c.od>60&&c.due).length} জনের ৬০+ দিন`,`${C.filter(c=>c.od>60&&c.due).length} customers over 60 days`)}</div></div>
+   <div class="card kpi"><div class="l">${L('সাপ্লায়ারের পাওনা','Payable to suppliers')}</div><div class="v">${tk(supDue())}</div><div class="s mute">${L(`${SUP.length}টি সাপ্লায়ার`,`${SUP.length} suppliers`)}</div></div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+   <div class="card"><h3>${L('গত ৭ দিনের বিক্রি','Sales, last 7 days')}</h3><div class="bars">${wk.map((v,i)=>`<div><b>${(v/1000).toFixed(1)}k</b><i style="height:${Math.round(100*v/mx)}%"></i><span>${lbl[i]}</span></div>`).join('')}</div></div>
+   <div class="card"><h3>${L('মেয়াদোত্তীর্ণ ও ৩০ দিনে মেয়াদ শেষ','Expired & expiring in 30 days')} <span class="tag r">${L(`${exp30.length}টি ব্যাচ`,`${exp30.length} batches`)}</span></h3>
+    <div class="tw"><table><tr><th>${L('ঔষধ','Medicine')}</th><th>${L('ব্যাচ','Batch')}</th><th class="num">${L('স্টক','Stock')}</th><th>${L('মেয়াদ','Expiry')}</th></tr>
+    ${exp30.map(([m,b])=>`<tr><td>${m.n}</td><td>${b.no}</td><td class="num">${b.q}</td><td>${expTag(b.e)}</td></tr>`).join('')}</table></div>
+    <p style="margin:8px 0 0"><a href="#stock" data-go="stock" data-tab="e30">${L('সব মেয়াদ-সতর্কতা দেখুন →','See all expiry alerts →')}</a></p></div>
+   <div class="card"><h3>${L('কম স্টক','Low stock')} <span class="tag a">${L(`${low.length}টি আইটেম`,`${low.length} items`)}</span></h3>
+    <div class="tw"><table><tr><th>${L('ঔষধ','Medicine')}</th><th class="num">${L('আছে','In stock')}</th><th class="num">${L('ন্যূনতম','Minimum')}</th><th>${L('র‍্যাক','Rack')}</th></tr>
+    ${low.map(m=>`<tr><td>${m.n}</td><td class="num ${stockQ(m)?'amb':'red'}">${stockQ(m)}</td><td class="num">${m.min}</td><td>${NE(m.rk)}</td></tr>`).join('')}</table></div></div>
+   <div class="card"><h3>${L('পুরনো বাকি','Oldest dues')}</h3>
+    <div class="tw"><table><tr><th>${L('গ্রাহক','Customer')}</th><th class="num">${L('বাকি','Due')}</th><th>${L('কতদিন','Age')}</th></tr>
+    ${aging.map(c=>`<tr><td>${NE(c.n)}</td><td class="num">${tk(c.due)}</td><td>${ageTag(c.od)}</td></tr>`).join('')}</table></div></div>
+  </div>`;
+};
+
+V.pos=()=>{
+  const t=totals();const cu=C[S.cust];const r=R();const anyRx=S.cart.some(l=>med(l.m).rx);
+  const discPct=t.sub?100*t.disc/t.sub:0;
+  const errs=[];
+  S.cart.forEach(l=>{const m=med(l.m);if(l.short>0)errs.push(L(`${m.n}: স্টকে ${l.short} ${N(m.u)} কম আছে`,`${m.n}: ${l.short} ${N(m.u)} short in stock`));if(l.price>l.max+1e-9)errs.push(L(`${m.n}: দাম MRP (${tk(l.max,2)})-এর বেশি — বিক্রি করা যাবে না`,`${m.n}: price is above MRP (${tk(l.max,2)}) — cannot sell`))});
+  if(discPct>r.disc+1e-9)errs.push(L(`${N(r.l)}-এর ডিসকাউন্ট সীমা ${r.disc}% — এখন ${discPct.toFixed(1)}%`,`${N(r.l)} discount limit is ${r.disc}% — now ${discPct.toFixed(1)}%`));
+  if(anyRx&&!S.rx)errs.push(L('প্রেসক্রিপশন লাগে এমন ঔষধ আছে — প্রেসক্রিপশন দেখা হয়েছে কিনা নিশ্চিত করুন','Bill has prescription-only medicine — confirm the prescription was checked'));
+  if(t.due>0&&!S.cust)errs.push(L('বাকিতে বিক্রির জন্য গ্রাহক নির্বাচন করুন','Select a customer to sell on credit'));
+  if(t.due>0&&S.cust&&cu.due+t.due>cu.lim&&S.role!=='owner')errs.push(L(`${N(cu.n)}-এর বাকির সীমা ${tk(cu.lim)} ছাড়িয়ে যাচ্ছে — মালিকের অনুমোদন লাগবে`,`${N(cu.n)} would exceed the credit limit of ${tk(cu.lim)} — owner approval needed`));
+  if(+S.pay.bkash>0&&!S.pay.bkashRef)errs.push(L('বিকাশ TrxID লিখুন','Enter the bKash TrxID'));
+  S.errs=errs;
+  if(t.due<0)errs.push('~'+L(`ফেরত দিন: ${tk(-t.due,2)}`,`Give change: ${tk(-t.due,2)}`));
+  return `<div class="pos">
+  <div class="card">
+   <div class="row" style="align-items:center;margin-bottom:10px">
+    <div class="sbox" style="flex:3 1 260px"><input id="q" autocomplete="off" placeholder="${L('ঔষধের নাম, জেনেরিক বা বারকোড লিখুন  ( / )','Medicine name, generic or barcode  ( / )')}"><div class="sug" id="sug" hidden></div></div>
+    <button class="btn" data-act="scan" style="flex:0 0 auto">▦ ${L('বারকোড স্ক্যান','Scan barcode')}</button>
+   </div>
+   <div class="tw"><table class="cart"><tr><th>${L('ঔষধ','Medicine')}</th><th>${L('ব্যাচ (FEFO) / মেয়াদ','Batch (FEFO) / expiry')}</th><th>${L('একক','Unit')}</th><th class="num">${L('পরিমাণ','Qty')}</th><th class="num">${L('দাম','Price')}</th><th class="num">${L('মোট','Total')}</th><th></th></tr>
+   ${S.cart.length?S.cart.map((l,i)=>{const m=med(l.m);return `<tr>
+    <td><b>${m.n}</b><div class="mute" style="font-size:12.5px">${m.g}</div>${m.ab?'<span class="tag r">Antibiotic</span> ':''}${m.rx?'<span class="tag a">Rx</span> ':''}${m.cold?`<span class="tag b">${L('ঠান্ডায় রাখুন','Keep cold')}</span>`:''}</td>
+    <td>${l.al.map(a=>`${a[0]} · ${my(D(a[3]))} <span class="mute">(${a[1]})</span>`).join('<br>')||`<span class="red">${L('স্টক নেই','Out of stock')}</span>`}${l.al.length>1?`<div><span class="tag a">${L('আগে শেষ হবে এমন ব্যাচ আগে','Earliest-expiring batch first')}</span></div>`:''}</td>
+    <td><select data-i="${i}" data-f="unit">${(m.st>1?['bx','st','pc']:['pc']).map(u=>`<option value="${u}" ${u===l.unit?'selected':''}>${uname(m,u)}</option>`).join('')}</select></td>
+    <td class="num"><input class="q" type="number" min="1" value="${l.qty}" data-i="${i}" data-f="qty"></td>
+    <td class="num"><input class="pr" type="number" step="0.01" value="${l.price}" data-i="${i}" data-f="price" style="${l.price>l.max+1e-9?'border-color:var(--red);color:var(--red)':''}"><div class="mute" style="font-size:12px">MRP ${l.max.toFixed(2)}</div></td>
+    <td class="num">${(l.qty*l.price).toFixed(2)}</td>
+    <td><button class="btn r sm" data-act="rm" data-i="${i}" aria-label="${L('সরান','Remove')}">✕</button></td></tr>`}).join(''):`<tr><td colspan="7" class="mute" style="padding:26px;text-align:center">${L('ঔষধ খুঁজুন বা স্ক্যান করুন। চেষ্টা করুন: <b>para</b>, <b>omeprazole</b>, <b>moxin</b> (স্টক নেই → বিকল্প)','Search or scan a medicine. Try: <b>para</b>, <b>omeprazole</b>, <b>moxin</b> (out of stock → alternatives)')}</td></tr>`}
+   </table></div>
+   ${anyRx?`<label style="display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--amb);font-weight:600"><input type="checkbox" id="rx" style="width:20px;min-height:20px" ${S.rx?'checked':''}> ${L('প্রেসক্রিপশন দেখা হয়েছে (OTC ছাড়া ঔষধ রেজিস্টার্ড চিকিৎসকের প্রেসক্রিপশন ছাড়া বিক্রি নিষিদ্ধ)','Prescription checked (non-OTC medicine may not be sold without a registered doctor\'s prescription)')}</label>`:''}
+   ${errs.map(e=>e[0]==='~'?`<div class="msg g">${esc(e.slice(1))}</div>`:`<div class="msg r">${esc(e)}</div>`).join('')}
+   ${S.held.length?`<div style="margin-top:10px"><b>${L('হোল্ড করা বিল:','Held bills:')}</b> ${S.held.map((h,i)=>`<button class="btn sm" data-act="resume" data-i="${i}">${NE(C[h.cust].n)} · ${h.cart.length} ${L('আইটেম','items')}</button>`).join(' ')}</div>`:''}
+  </div>
+  <div class="card">
+   <label>${L('গ্রাহক (মোবাইল/নাম)','Customer (mobile/name)')}<select id="cust">${C.map(c=>`<option value="${c.id}" ${c.id===S.cust?'selected':''}>${NE(c.n)}${c.ph?' · '+c.ph:''}</option>`).join('')}</select></label>
+   ${S.cust?`<div class="msg ${cu.due>cu.lim*.8?'a':'g'}">${L('বর্তমান বাকি','Current due')} ${tk(cu.due)} · ${L('সীমা','limit')} ${tk(cu.lim)}</div>`:''}
+   <div class="tot" style="margin-top:8px">
+    <div><span>${L('মোট','Subtotal')}</span><span>${tk(t.sub,2)}</span></div>
+    <div><span>${L('ডিসকাউন্ট','Discount')} <span class="mute">(${L('সীমা','limit')} ${r.disc}%)</span></span><span style="width:100px"><input id="disc" type="number" min="0" value="${S.disc}" style="min-height:32px;text-align:right"></span></div>
+    <div class="g"><span>${L('প্রদেয়','Payable')}</span><span>${tk(t.net,2)}</span></div>
+   </div>
+   <div class="pay">
+    <span>${N(PM.cash)}</span><input type="number" min="0" data-p="cash" value="${S.pay.cash||''}" placeholder="0">
+    <span>${N(PM.bkash)}</span><div class="row" style="gap:6px"><input type="number" min="0" data-p="bkash" value="${S.pay.bkash||''}" placeholder="0" style="flex:1 1 70px"><input data-p="bkashRef" value="${esc(S.pay.bkashRef)}" placeholder="TrxID" style="flex:1 1 70px"></div>
+    <span>${N(PM.nagad)}</span><input type="number" min="0" data-p="nagad" value="${S.pay.nagad||''}" placeholder="0">
+    <span>${N(PM.rocket)}</span><input type="number" min="0" data-p="rocket" value="${S.pay.rocket||''}" placeholder="0">
+    <span>${N(PM.card)}</span><input type="number" min="0" data-p="card" value="${S.pay.card||''}" placeholder="0">
+   </div>
+   <div class="tot" style="margin-top:6px"><div><span>${L('পরিশোধ','Paid')}</span><span>${tk(t.paid,2)}</span></div>
+   <div class="${t.due>0?'red':'ok'}" style="font-weight:700"><span>${t.due>0?L('বাকি','Due (credit)'):L('ফেরত','Change')}</span><span>${tk(Math.abs(t.due),2)}</span></div></div>
+   <div class="keys">
+    <button class="btn" data-act="exact">${L('পুরো টাকা নগদ','Exact cash')}</button><button class="btn" data-act="hold"><kbd>F4</kbd> ${L('হোল্ড','Hold')}</button>
+    <button class="btn" data-act="clear">${L('বিল বাতিল','Cancel bill')}</button><button class="btn" data-act="discmax">${L('সর্বোচ্চ ডিসকাউন্ট','Max discount')}</button>
+    <button class="btn p big" data-act="done" ${S.cart.length?'':'disabled'}><kbd>F12</kbd> ${L('সম্পন্ন ও রসিদ','Complete & print')}</button>
+   </div>
+  </div></div>`;
+};
+
+function sug(q){
+  q=q.trim().toLowerCase();const box=$('#sug');if(!q){box.hidden=true;return}
+  const ex=M.find(m=>m.bc===q);if(ex){addItem(ex.id);return}
+  const list=M.filter(m=>(m.n+' '+m.g+' '+m.bc).toLowerCase().includes(q)).slice(0,6);
+  box.innerHTML=list.length?list.map((m,i)=>{const s=stockQ(m);const alt=s?[]:M.filter(o=>o.g===m.g&&o.id!==m.id&&stockQ(o));
+   return `<div class="${i?'':'on'}" data-add="${s?m.id:''}"><span><b>${m.n}</b> · ${m.g} · <span class="mute">${N(CO[m.c])}</span>${m.ab?' <span class="tag r">Antibiotic</span>':''}</span><span class="${s?'':'red'}" style="white-space:nowrap">${s?`${L('স্টক','Stock')} ${s} · ${tk(mrpOf(m),2)}/${N(m.u)}`:L('স্টক নেই','Out of stock')}</span></div>${alt.map(o=>`<div data-add="${o.id}" style="padding-left:28px"><span>↳ ${L('বিকল্প (একই জেনেরিক)','Alternative (same generic)')}: <b>${o.n}</b> · ${N(CO[o.c])}</span><span>${L('স্টক','Stock')} ${stockQ(o)} · ${tk(mrpOf(o),2)}</span></div>`).join('')}`}).join(''):`<div class="mute">${L('কিছু পাওয়া যায়নি','Nothing found')}</div>`;
+  box.hidden=false;
+}
+function addItem(id){const m=med(id);if(!stockQ(m)){toast(['স্টক নেই — বিকল্প বেছে নিন','Out of stock — choose an alternative']);return}
+  const unit=m.st>1?'st':'pc';const ex=S.cart.find(l=>l.m===id&&l.unit===unit);
+  if(ex)ex.qty++;else S.cart.push({m:id,unit,qty:1,price:r2(mrpOf(m)*fac(m,unit))});render();setTimeout(()=>$('#q')?.focus(),0)}
+function done(){const t=totals();V.pos();if(S.errs.length){toast(S.errs[0]);return}
+  if(t.due<0){S.pay.cash=r2(S.pay.cash+t.due)}const t2=totals();
+  const no='S-0'+(++S.inv);const items=S.cart.map(l=>{const m=med(l.m);l.al.forEach(a=>{m.b.find(b=>b.no===a[0]).q-=a[1]});return{m:l.m,unit:l.unit,qty:l.qty,price:l.price,al:l.al.map(a=>[a[0],a[1],a[2]])}});
+  const cogs=items.reduce((s,i)=>s+i.al.reduce((x,a)=>x+a[1]*a[2],0),0);
+  const pay={};Object.keys(PM).forEach(k=>{if(+S.pay[k])pay[k]=+S.pay[k];T.m[k]+= +S.pay[k]||0});
+  const inv={no,t:now(),cu:S.cust,user:S.user,items,disc:t2.disc,total:t2.net,pay,due:Math.max(0,t2.due),ref:S.pay.bkashRef};INV.push(inv);
+  T.sales+=t2.net;T.cogs+=cogs;T.bills++;
+  if(inv.due>0){const c=C[S.cust];c.due+=inv.due;c.led.push([[no+' বাকিতে বিক্রি',no+' credit sale'],inv.due,0])}
+  if(t2.disc)log(['ডিসকাউন্ট','Discount'],`${no}: ${tk(t2.disc,2)}`);log(['বিক্রি','Sale'],`${no} · ${tk(t2.net,2)}${inv.due?' · due '+tk(inv.due,2):''}`);
+  S.cart=[];S.disc=0;S.rx=false;S.cust=0;S.pay={cash:0,bkash:0,bkashRef:'',nagad:0,rocket:0,card:0};render();receipt(inv);}
+function receipt(inv){const c=C[inv.cu];
+  modal(`<h3>${L('রসিদ','Receipt')} — ${inv.no}</h3><div class="rcpt"><div class="c"><b style="font-size:15px">${esc(S.shop)}</b><br>${esc(S.addr)}<br>${L('ড্রাগ লাইসেন্স','Drug licence')}: ${esc(S.lic)}<br>${L('ফোন','Phone')}: ${esc(S.phone)}</div><hr>
+  ${L('বিল','Bill')}: ${inv.no} · ${dt()} ${inv.t}<br>${L('গ্রাহক','Customer')}: ${NE(c.n)} · ${L('বিক্রেতা','Seller')}: ${NE(inv.user)}<hr>
+  <table>${inv.items.map(i=>{const m=med(i.m);return `<tr><td colspan="2">${m.n}<br><span style="font-size:11px">${L('ব্যাচ','Batch')} ${i.al.map(a=>a[0]).join(', ')}</span></td></tr><tr><td>${i.qty} ${uname(m,i.unit)} × ${i.price.toFixed(2)}</td><td style="text-align:right">${(i.qty*i.price).toFixed(2)}</td></tr>`}).join('')}</table><hr>
+  <table>${inv.disc?`<tr><td>${L('ডিসকাউন্ট','Discount')}</td><td style="text-align:right">-${inv.disc.toFixed(2)}</td></tr>`:''}<tr><td><b>${L('মোট','Total')}</b></td><td style="text-align:right"><b>${inv.total.toFixed(2)}</b></td></tr>
+  ${Object.entries(inv.pay).map(([k,v])=>`<tr><td>${N(PM[k])}${k==='bkash'&&inv.ref?' ('+esc(inv.ref)+')':''}</td><td style="text-align:right">${v.toFixed(2)}</td></tr>`).join('')}
+  ${inv.due?`<tr><td>${L('বাকি','Due')}</td><td style="text-align:right">${inv.due.toFixed(2)}</td></tr>`:''}</table><hr><div class="c">${L('ধন্যবাদ, আবার আসবেন','Thank you, please come again')}<br><span style="font-size:11px">${L('মেয়াদ ও ব্যাচ রসিদে উল্লেখ আছে','Batch numbers are printed on the receipt')}</span></div></div>
+  <p class="mute" style="text-align:center;font-size:13px">${L('৮০ মিমি থার্মাল প্রিন্টারে এভাবেই ছাপা হবে।','This is how it prints on an 80 mm thermal printer.')}</p><div class="act"><button class="btn p" data-act="close">${L('ঠিক আছে · পরের গ্রাহক','OK · next customer')}</button></div>`)}
+
+let stockTab='all',stockQs='',openMed=null;
+V.stock=()=>{
+  const flt=M.filter(m=>(m.n+' '+m.g+' '+N(m.rk)+' '+N(CO[m.c])).toLowerCase().includes(stockQs.toLowerCase()));
+  const show=r=>stockTab==='low'?stockQ(r)<r.min:true;
+  const expRows=[];M.forEach(m=>m.b.forEach(b=>{if(b.q>0)expRows.push([m,b])}));
+  const lim={e30:30,e60:60,e90:90}[stockTab];
+  const list=stockTab==='expired'?expRows.filter(([m,b])=>b.e<=0):lim?expRows.filter(([m,b])=>b.e>0&&b.e<=lim):null;
+  const cost=R().cost;
+  const supOf=m=>SUP.find(s=>s.c===m.c);
+  return `<div class="vh"><div><h2>${L('ঔষধ, ব্যাচ ও মেয়াদ','Medicines, batch & expiry')}</h2><p>${L(`${M.length}টি ঔষধ · ${M.reduce((s,m)=>s+m.b.length,0)}টি ব্যাচ`,`${M.length} medicines · ${M.reduce((s,m)=>s+m.b.length,0)} batches`)}</p></div><span class="sp"></span>
+   <button class="btn" data-act="import">${L('Excel থেকে তোলা','Import from Excel')}</button><button class="btn p" data-act="newmed">+ ${L('নতুন ঔষধ','New medicine')}</button></div>
+  <div class="tabs">${[['all',['সব ঔষধ','All medicines']],['low',['কম স্টক','Low stock']],['e30',['৩০ দিনে মেয়াদ','Expiring in 30 days']],['e60',['৬০ দিনে','60 days']],['e90',['৯০ দিনে','90 days']],['expired',['মেয়াদোত্তীর্ণ','Expired']]].map(([k,l])=>`<button class="${stockTab===k?'on':''}" data-stab="${k}">${N(l)}</button>`).join('')}</div>
+  ${list?`<div class="tw"><table><tr><th>${L('ঔষধ','Medicine')}</th><th>${L('ব্যাচ','Batch')}</th><th>${L('মেয়াদ','Expiry')}</th><th>${L('অবস্থা','Status')}</th><th class="num">${L('স্টক','Stock')}</th>${cost?`<th class="num">${L('ক্রয়মূল্যে','At cost')}</th>`:''}<th>${L('সাপ্লায়ার ফেরত সময়','Supplier return window')}</th><th></th></tr>
+   ${list.sort((a,b)=>a[1].e-b[1].e).map(([m,b])=>`<tr><td><b>${m.n}</b><div class="mute" style="font-size:12.5px">${NE(m.rk)} · ${N(CO[m.c])}</div></td><td>${b.no}</td><td>${my(b.ex)}</td><td>${expTag(b.e)}${b.e<=0?` <span class="tag n">${L('বিক্রি বন্ধ','Sale blocked')}</span>`:''}</td><td class="num">${b.q}</td>${cost?`<td class="num">${tk(b.q*b.cost)}</td>`:''}<td>${supOf(m).rd?L(supOf(m).rd+' দিনের মধ্যে','within '+supOf(m).rd+' days'):`<span class="mute">${L('ফেরত নেয় না','No returns')}</span>`}</td><td><button class="btn sm" data-go="returns" data-tab="sup">${L('ফেরত/বাদ','Return/write off')}</button></td></tr>`).join('')||`<tr><td colspan="8" class="mute">${L('কোনো ব্যাচ নেই','No batches')}</td></tr>`}</table></div>
+   ${stockTab==='expired'?`<div class="msg a">${L('মেয়াদোত্তীর্ণ ব্যাচ কাউন্টারে কখনো আসবে না। ঔষধ ও কসমেটিকস্ আইন, ২০২৩ অনুযায়ী মেয়াদোত্তীর্ণ ঔষধ বিক্রি বা বিক্রির জন্য রাখা নিষিদ্ধ — তাক থেকে সরিয়ে কোম্পানিকে ফেরত দিন বা বাদ দিন।','Expired batches never appear at the counter. Under the Drugs and Cosmetics Act 2023, selling or keeping expired medicine for sale is prohibited — remove it from the shelf and return it to the company or write it off.')}</div>`:''}`
+  :`<div class="row" style="margin-bottom:10px"><input id="sq" placeholder="${L('নাম, জেনেরিক, কোম্পানি বা র‍্যাক দিয়ে খুঁজুন','Search by name, generic, company or rack')}" value="${esc(stockQs)}"></div>
+  <div class="tw"><table><tr><th>${L('ঔষধ','Medicine')}</th><th>${L('কোম্পানি','Company')}</th><th>${L('প্যাক','Pack')}</th><th>${L('র‍্যাক','Rack')}</th><th class="num">${L('বিক্রয়যোগ্য স্টক','Sellable stock')}</th><th class="num">${L('ন্যূনতম','Minimum')}</th><th>${L('নিকটতম মেয়াদ','Nearest expiry')}</th><th></th></tr>
+  ${flt.filter(show).map(m=>{const s=stockQ(m);const nb=sell(m)[0];return `<tr><td><b>${m.n}</b> ${m.ab?'<span class="tag r">Antibiotic</span>':''}${m.rx?' <span class="tag a">Rx</span>':''}${m.cold?` <span class="tag b">${L('ঠান্ডা','Cold')}</span>`:''}<div class="mute" style="font-size:12.5px">${m.g} · ${NE(m.f)}</div></td><td>${N(CO[m.c])}</td><td style="font-size:13px">${packTxt(m)}</td><td><span class="tag n">${NE(m.rk)}</span></td>
+   <td class="num ${s<m.min?(s?'amb':'red'):''}">${qtyTxt(m,s)}</td><td class="num">${m.min}</td><td>${nb?my(nb.ex)+' '+expTag(nb.e):'—'}</td><td><button class="btn sm" data-act="batches" data-id="${m.id}">${openMed===m.id?L('বন্ধ','Close'):L('ব্যাচ','Batches')}</button></td></tr>
+   ${openMed===m.id?`<tr><td colspan="8" style="background:var(--soft)"><table><tr><th>${L('ব্যাচ','Batch')}</th><th>${L('মেয়াদ','Expiry')}</th><th class="num">MRP/${N(m.u)}</th>${cost?`<th class="num">${L('ক্রয়মূল্য','Cost')}/${N(m.u)}</th>`:''}<th class="num">${L('স্টক','Stock')}</th><th>${L('অবস্থা','Status')}</th></tr>${m.b.map(b=>`<tr><td>${b.no}</td><td>${my(b.ex)}</td><td class="num">${b.mrp.toFixed(2)}</td>${cost?`<td class="num">${b.cost.toFixed(2)}</td>`:''}<td class="num">${b.q}</td><td>${expTag(b.e)}${b.e<=0?' '+L('বিক্রয়-অযোগ্য','not sellable'):''}</td></tr>`).join('')}</table></td></tr>`:''}`}).join('')}</table></div>
+  ${cost?'':`<p class="mute">${L('আপনার ভূমিকায় ক্রয়মূল্য দেখা যায় না।','Your role cannot see cost prices.')}</p>`}`}`;
+};
+
+let pTab='new';const PL={sup:1,inv:'AF-55821',paper:'',idisc:100,paid:1000,lines:[{m:1,b:'P2502',e:'',mrp:1.2,q:10,f:2,tp:100,d:0},{m:2,b:'O131',e:'',mrp:7,q:5,f:0,tp:320,d:6.25}]};
+PL.lines[0].e=my(D(420)).replace('/','/20');PL.lines[1].e=my(D(380)).replace('/','/20');
+const PLD=[{s:1,inv:'AF-55790'}];
+function pcalc(){const Ls=PL.lines.map(l=>{const m=med(+l.m);const g=l.q*l.tp;const net=g*(1-l.d/100);return{l,m,g,net}});const sub=Ls.reduce((s,x)=>s+x.net,0);
+  Ls.forEach(x=>{x.alloc=sub?PL.idisc*x.net/sub:0;x.final=x.net-x.alloc;x.pcs=(+x.l.q + +x.l.f)*x.m.st*x.m.bx;x.cpp=x.pcs?x.final/x.pcs:0;x.mg=x.l.mrp?100*(x.l.mrp-x.cpp)/x.l.mrp:0});return{L:Ls,sub,total:sub-PL.idisc}}
+const parseE=s=>{const m=/^(\d{1,2})\/(\d{4})$/.exec(String(s).trim());if(!m)return null;return new Date(+m[2],+m[1],0)};
+V.purchase=()=>{
+  if(!R().pur)return lock(L('ক্রয় ও সাপ্লায়ার','Purchase & suppliers'),L('ক্যাশিয়ার ক্রয় এন্ট্রি করতে পারে না।','Cashiers cannot enter purchases.'));
+  const c=pcalc();const dup=PLD.some(p=>p.s==PL.sup&&p.inv.toLowerCase()===PL.inv.trim().toLowerCase());
+  const warn=[];c.L.forEach(x=>{const e=parseE(x.l.e);if(!e)warn.push(['r',L(`${x.m.n}: মেয়াদ MM/YYYY ফরম্যাটে লিখুন`,`${x.m.n}: enter expiry as MM/YYYY`)]);else{const d=dd(e);if(d<=0)warn.push(['r',L(`${x.m.n}: মেয়াদোত্তীর্ণ মাল গ্রহণ করা যাবে না`,`${x.m.n}: expired goods cannot be received`)]);else if(d<90)warn.push(['a',L(`${x.m.n}: মাত্র ${d} দিন মেয়াদ বাকি — কম মেয়াদের মাল`,`${x.m.n}: only ${d} days of shelf life left — short-expiry goods`)])}if(x.cpp>x.l.mrp)warn.push(['r',L(`${x.m.n}: ক্রয়মূল্য MRP-র বেশি`,`${x.m.n}: cost is above MRP`)])});
+  if(dup)warn.push(['r',L(`এই সাপ্লায়ারের ইনভয়েস ${PL.inv} আগেই এন্ট্রি হয়েছে — দুবার এন্ট্রি করা যাবে না`,`Invoice ${PL.inv} from this supplier is already entered — it cannot be entered twice`)]);
+  if(PL.paper!==''&&Math.abs(+PL.paper-c.total)>1)warn.push(['r',L(`কাগজের ইনভয়েস মোট (${tk(+PL.paper,2)}) সিস্টেমের মোটের (${tk(c.total,2)}) সাথে মিলছে না`,`Paper invoice total (${tk(+PL.paper,2)}) does not match the system total (${tk(c.total,2)})`)]);
+  S.perr=warn.filter(w=>w[0]==='r').length;
+  const low={};M.filter(m=>stockQ(m)<m.min).forEach(m=>{(low[m.c]=low[m.c]||[]).push(m)});
+  const H=[L('ঔষধ','Medicine'),L('ব্যাচ','Batch'),L('মেয়াদ (MM/YYYY)','Expiry (MM/YYYY)'),L('MRP/পিস','MRP/piece'),L('বক্স','Boxes'),L('ফ্রি বক্স','Free boxes'),L('দর/বক্স','Rate/box'),L('ডিসকাউন্ট %','Disc. %'),L('নিট','Net'),L('প্রকৃত দাম/পিস','True cost/piece'),L('মার্জিন','Margin')];
+  return `<div class="vh"><div><h2>${L('ক্রয় ও সাপ্লায়ার','Purchase & suppliers')}</h2><p>${L('মোট পাওনা','Total payable')} ${tk(supDue())}</p></div></div>
+  <div class="tabs">${[['new',['নতুন ক্রয় ইনভয়েস','New purchase invoice']],['sup',['সাপ্লায়ার ও পাওনা','Suppliers & dues']],['order',['অর্ডার তালিকা','Order list']],['cmp',['দাম তুলনা','Price comparison']]].map(([k,l])=>`<button class="${pTab===k?'on':''}" data-ptab="${k}">${N(l)}</button>`).join('')}</div>
+  ${pTab==='new'?`<div class="card"><div class="row">
+   <label>${L('সাপ্লায়ার','Supplier')}<select data-pl="sup">${SUP.map(s=>`<option value="${s.id}" ${s.id==PL.sup?'selected':''}>${N(s.n)}</option>`).join('')}</select></label>
+   <label>${L('ইনভয়েস নম্বর','Invoice no.')}<input data-pl="inv" value="${esc(PL.inv)}"></label>
+   <label>${L('তারিখ','Date')}<input value="${dt()}" disabled></label>
+   <label>${L('কাগজের ইনভয়েস মোট','Paper invoice total')}<input type="number" data-pl="paper" value="${PL.paper}" placeholder="${c.total.toFixed(2)}"></label></div>
+   <div class="tw" style="margin-top:12px"><table><tr>${H.map((h,k)=>`<th class="${k>2?'num':''}">${h}</th>`).join('')}<th></th></tr>
+   ${c.L.map((x,i)=>`<tr><td><select data-li="${i}" data-lf="m" style="min-width:130px">${M.map(m=>`<option value="${m.id}" ${m.id==x.l.m?'selected':''}>${m.n}</option>`).join('')}</select></td>
+   ${['b','e','mrp','q','f','tp','d'].map(k=>`<td><input data-li="${i}" data-lf="${k}" value="${esc(x.l[k])}" ${k==='b'||k==='e'?'':'type="number" step="any"'} style="min-height:34px;width:${k==='e'?96:k==='b'?84:68}px"></td>`).join('')}
+   <td class="num">${x.net.toFixed(2)}</td><td class="num"><b>${x.cpp.toFixed(3)}</b></td><td class="num ${x.mg<0?'red':''}">${x.mg.toFixed(1)}%</td><td><button class="btn r sm" data-act="pdel" data-i="${i}">✕</button></td></tr>`).join('')}</table></div>
+   <div class="row" style="margin-top:10px"><button class="btn" data-act="padd" style="flex:0 0 auto">+ ${L('লাইন যোগ','Add line')}</button><span style="flex:1"></span>
+   <label style="flex:0 1 160px">${L('ইনভয়েস ডিসকাউন্ট (৳)','Invoice discount (৳)')}<input type="number" data-pl="idisc" value="${PL.idisc}"></label><label style="flex:0 1 160px">${L('এখন পরিশোধ (৳)','Paid now (৳)')}<input type="number" data-pl="paid" value="${PL.paid}"></label></div>
+   <div class="grid g3" style="margin-top:12px"><div class="kpi"><div class="l">${L('লাইন মোট','Lines total')}</div><div class="v">${tk(c.sub,2)}</div></div><div class="kpi"><div class="l">${L('ইনভয়েস মোট','Invoice total')}</div><div class="v">${tk(c.total,2)}</div></div><div class="kpi"><div class="l">${L('এই ইনভয়েসে পাওনা','Payable on this invoice')}</div><div class="v red">${tk(c.total-PL.paid,2)}</div></div></div>
+   <div class="msg g">${L(`উদাহরণ: ParaX 500-এ ১০ বক্স কিনে ২ বক্স ফ্রি → ১২০০ ট্যাবলেটে খরচ ভাগ হয়, ইনভয়েস ডিসকাউন্টও আনুপাতিক হারে বসে। তাই প্রতি ট্যাবলেটের প্রকৃত দাম ${c.L[0]?c.L[0].cpp.toFixed(3):'—'} টাকা।`,`Example: ParaX 500 — buy 10 boxes, get 2 free → the cost is spread over 1,200 tablets and the invoice discount is shared proportionally. So the true cost per tablet is ৳${c.L[0]?c.L[0].cpp.toFixed(3):'—'}.`)}</div>
+   ${warn.map(w=>`<div class="msg ${w[0]}">${esc(w[1])}</div>`).join('')}
+   <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn p" data-act="post" ${S.perr?'disabled':''}>${L('ইনভয়েস পোস্ট করুন','Post invoice')}</button></div></div>`
+  :pTab==='sup'?`<div class="tw"><table><tr><th>${L('সাপ্লায়ার','Supplier')}</th><th>${L('ধরন','Type')}</th><th>${L('প্রতিনিধি','Representative')}</th><th>${L('ফোন','Phone')}</th><th>${L('মেয়াদ ফেরত','Expiry returns')}</th><th class="num">${L('পাওনা','Payable')}</th><th></th></tr>
+   ${SUP.map(s=>`<tr><td><b>${N(s.n)}</b></td><td>${N(s.t)}</td><td>${N(s.rep)}</td><td style="white-space:nowrap">${s.ph}</td><td>${s.rd?dys(s.rd):L('নেয় না','Not accepted')}</td><td class="num red"><b>${tk(s.due)}</b></td><td style="white-space:nowrap"><button class="btn sm p" data-act="spay" data-id="${s.id}">${L('পরিশোধ','Pay')}</button> <button class="btn sm" data-act="sled" data-id="${s.id}">${L('লেজার','Ledger')}</button></td></tr>`).join('')}</table></div>`
+  :pTab==='order'?`<p class="mute">${L('ন্যূনতম স্টকের নিচে নামা আইটেম, কোম্পানি অনুযায়ী। প্রতিনিধিকে পাঠাতে কপি করুন।','Items below minimum stock, grouped by company. Copy to send to the representative.')}</p><div class="grid g2">${Object.entries(low).map(([c,ms])=>`<div class="card"><h3>${N(CO[c])}</h3><div class="tw"><table><tr><th>${L('ঔষধ','Medicine')}</th><th class="num">${L('আছে','In stock')}</th><th class="num">${L('প্রস্তাবিত (বক্স)','Suggested (boxes)')}</th></tr>${ms.map(m=>`<tr><td>${m.n}</td><td class="num">${stockQ(m)}</td><td class="num">${Math.max(1,Math.ceil((m.min*2-stockQ(m))/(m.st*m.bx)))}</td></tr>`).join('')}</table></div><button class="btn sm" style="margin-top:8px" data-act="ordcopy" data-c="${c}">${L('অর্ডার তালিকা কপি','Copy order list')}</button></div>`).join('')}</div>`
+  :`<label style="max-width:320px">${L('ঔষধ বেছে নিন','Choose a medicine')}<select id="cmpm">${[...new Set(PH.map(p=>p.m))].map(id=>`<option value="${id}" ${id==(S.cmp||2)?'selected':''}>${med(id).n}</option>`).join('')}</select></label>
+   <div class="tw" style="margin-top:10px"><table><tr><th>${L('সাপ্লায়ার','Supplier')}</th><th>${L('তারিখ','Date')}</th><th class="num">${L('প্রকৃত দাম/পিস','True cost/piece')}</th><th></th></tr>${PH.filter(p=>p.m==(S.cmp||2)).sort((a,b)=>a.c-b.c).map((p,i)=>`<tr><td>${N(SUP[p.s-1].n)}</td><td>${D(p.d).toLocaleDateString('en-GB')}</td><td class="num">${p.c.toFixed(2)}</td><td>${i?'':`<span class="tag g">${L('সবচেয়ে কম','Lowest')}</span>`}</td></tr>`).join('')}</table></div>`}`;
+};
+
+let cq='';
+V.customers=()=>{
+  const list=C.filter(c=>c.id&&(N(c.n)+c.ph).toLowerCase().includes(cq.toLowerCase()));const b=[0,0,0];C.forEach(c=>{if(c.due)b[c.od>60?2:c.od>30?1:0]+=c.due});const bm=Math.max(...b,1);
+  return `<div class="vh"><div><h2>${L('গ্রাহক ও বাকির খাতা','Customers & credit book')}</h2><p>${L('মোট বাকি','Total dues')} ${tk(totalDue())}</p></div><span class="sp"></span><button class="btn p" data-act="newcust">+ ${L('নতুন গ্রাহক','New customer')}</button></div>
+  <div class="grid g2"><div class="card"><h3>${L('কতদিনের বাকি','Due ageing')}</h3>${[[L('০–৩০ দিন','0–30 days'),b[0],'var(--ok)'],[L('৩১–৬০ দিন','31–60 days'),b[1],'var(--amb)'],[L('৬০+ দিন','60+ days'),b[2],'var(--red)']].map(x=>`<div class="hbar"><span>${x[0]}</span><span class="t"><i style="width:${100*x[1]/bm}%;background:${x[2]}"></i></span><b class="num">${tk(x[1])}</b></div>`).join('')}</div>
+  <div class="card"><h3>${L('খুঁজুন','Search')}</h3><input id="cq" placeholder="${L('মোবাইল নম্বর বা নাম (যেমন 01711-3)','Mobile number or name (e.g. 01711-3)')}" value="${esc(cq)}"><p class="mute" style="margin:8px 0 0">${L('কাউন্টারে গ্রাহক বাছলেই তার বর্তমান বাকি ও সীমা দেখায়।','Choosing a customer at the counter shows their current due and limit.')}</p></div></div>
+  <div class="tw" style="margin-top:14px"><table><tr><th>${L('গ্রাহক','Customer')}</th><th>${L('মোবাইল','Mobile')}</th><th class="num">${L('বাকি','Due')}</th><th class="num">${L('সীমা','Limit')}</th><th>${L('পুরনো বাকি','Oldest due')}</th><th></th></tr>
+  ${list.map(c=>`<tr><td><b>${NE(c.n)}</b></td><td style="white-space:nowrap">${esc(c.ph)}</td><td class="num ${c.due>c.lim*.9?'red':''}"><b>${tk(c.due)}</b></td><td class="num">${tk(c.lim)}</td><td>${c.due?ageTag(c.od):'—'}</td>
+  <td style="white-space:nowrap"><button class="btn sm p" data-act="coll" data-id="${c.id}" ${c.due?'':'disabled'}>${L('আদায়','Collect')}</button> <button class="btn sm" data-act="stmt" data-id="${c.id}">${L('স্টেটমেন্ট','Statement')}</button></td></tr>`).join('')}</table></div>`;
+};
+
+let rTab='sale',rInv='S-01245';
+const DMR=[['বোতল ভাঙা','Broken bottle'],['পাতা ছেঁড়া','Torn strip'],['পানিতে নষ্ট','Water damage'],['ফ্রিজ বিকল','Fridge failure'],['অন্যান্য','Other']];
+const ADR=[['গণনায় পার্থক্য','Count difference'],['হারানো/চুরি','Lost/stolen'],['পাওয়া গেছে','Found'],['দোকানের ব্যবহার','Shop use']];
+V.returns=()=>{
+  if(!R().ret)return lock(L('ফেরত ও সমন্বয়','Returns & adjustments'),L('ক্যাশিয়ার নিজে ফেরত নিতে পারে না — ম্যানেজার বা মালিক লগইন করে অনুমোদন দেবেন।','A cashier cannot take returns alone — a manager or the owner must log in and approve.'));
+  const inv=INV.find(i=>i.no===rInv);
+  const bad=[];M.forEach(m=>m.b.forEach(b=>{if(b.q>0&&b.e<=60)bad.push([m,b])}));
+  return `<div class="vh"><div><h2>${L('ফেরত, নষ্ট ও মেয়াদোত্তীর্ণ মাল','Returns, damaged & expired goods')}</h2><p>${L('এই মাসে নষ্ট/মেয়াদ লোকসান','Damage/expiry loss this month')} ${tk(S.losses)}</p></div></div>
+  <div class="tabs">${[['sale',['গ্রাহকের ফেরত','Customer return']],['sup',['কোম্পানিকে ফেরত','Return to company']],['dmg',['নষ্ট মাল বাদ','Write off damaged']],['adj',['স্টক গণনা ও সমন্বয়','Stock count & adjustment']]].map(([k,l])=>`<button class="${rTab===k?'on':''}" data-rtab="${k}">${N(l)}</button>`).join('')}</div>
+  ${rTab==='sale'?`<div class="card"><label style="max-width:340px">${L('মূল রসিদ নম্বর','Original receipt no.')}<select id="rinv">${INV.slice().reverse().map(i=>`<option ${i.no===rInv?'selected':''}>${i.no}</option>`).join('')}</select></label>
+   ${inv?`<p class="mute">${inv.t} · ${NE(C[inv.cu].n)} · ${L('মোট','Total')} ${tk(inv.total,2)}${inv.disc?L(` (ডিসকাউন্ট ${tk(inv.disc,2)} আনুপাতিক হারে বাদ যাবে)`,` (discount of ${tk(inv.disc,2)} is deducted proportionally)`):''}</p>
+   <div class="tw"><table><tr><th>${L('ঔষধ','Medicine')}</th><th class="num">${L('বিক্রি','Sold')}</th><th class="num">${L('ফেরত পরিমাণ','Return qty')}</th><th>${L('অবস্থা','Condition')}</th></tr>${inv.items.map((it,i)=>{const m=med(it.m);return `<tr><td>${m.n} <span class="mute">(${uname(m,it.unit)} · ${L('ব্যাচ','batch')} ${it.al.map(a=>a[0]).join(', ')})</span>${m.cold?`<div class="amb" style="font-size:12.5px">${L('ঠান্ডায় রাখার ঔষধ — দোকানের বাইরে গেলে আবার বিক্রি নয়','Cold-chain medicine — once it leaves the shop it is never resold')}</div>`:''}</td><td class="num">${it.qty}</td><td class="num"><input type="number" min="0" max="${it.qty-(it.rq||0)}" value="0" id="rq${i}" style="width:70px;min-height:34px"></td>
+   <td><select id="rc${i}"><option value="ok" ${m.cold?'':'selected'}>${L('সিল অক্ষত — স্টকে ফেরত','Seal intact — back to stock')}</option><option value="bad" ${m.cold?'selected':''}>${L('খোলা/নষ্ট — লোকসান','Opened/damaged — loss')}</option></select></td></tr>`}).join('')}</table></div>
+   <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn p" data-act="sret">${L('ফেরত নিন','Accept return')}</button></div>`:''}</div>`
+  :rTab==='sup'?`<div class="card"><p class="mute" style="margin-top:0">${L('মেয়াদোত্তীর্ণ ও ৬০ দিনের মধ্যে মেয়াদ শেষ হবে এমন ব্যাচ। ফেরত দিলে কোম্পানির পাওনা থেকে ক্রেডিট বাদ যাবে।','Expired batches and those expiring within 60 days. Returning them reduces what you owe the company.')}</p>
+   <div class="tw"><table><tr><th>${L('ঔষধ / ব্যাচ','Medicine / batch')}</th><th>${L('মেয়াদ','Expiry')}</th><th>${L('সাপ্লায়ার','Supplier')}</th><th class="num">${L('স্টক','Stock')}</th><th class="num">${L('ক্রেডিট/পিস','Credit/piece')}</th><th></th></tr>${bad.map(([m,b])=>{const s=SUP.find(x=>x.c===m.c);return `<tr><td><b>${m.n}</b> · ${b.no}</td><td>${expTag(b.e)}</td><td>${N(s.n)}${s.rd?'':` <span class="tag n">${L('ফেরত নেয় না','No returns')}</span>`}</td><td class="num">${b.q}</td><td class="num">${b.cost.toFixed(2)}</td><td><button class="btn sm ${s.rd?'p':''}" data-act="${s.rd?'pret':'woff'}" data-m="${m.id}" data-b="${b.no}">${s.rd?L('ফেরত দিন','Return'):L('বাদ দিন (লোকসান)','Write off (loss)')}</button></td></tr>`}).join('')||`<tr><td colspan="6" class="mute">${L('কিছু নেই','Nothing here')}</td></tr>`}</table></div></div>`
+  :rTab==='dmg'?`<div class="card"><div class="row"><label>${L('ঔষধ ও ব্যাচ','Medicine & batch')}<select id="dmb">${M.flatMap(m=>m.b.filter(b=>b.q>0).map(b=>`<option value="${m.id}|${b.no}">${m.n} · ${b.no} (${L('স্টক','stock')} ${b.q})</option>`)).join('')}</select></label><label>${L('পরিমাণ (পিস)','Quantity (pieces)')}<input id="dmq" type="number" min="1" value="1"></label>
+   <label>${L('কারণ','Reason')}<select id="dmr">${DMR.map((r,k)=>`<option value="${k}">${N(r)}</option>`).join('')}</select></label></div><div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn p" data-act="dmg">${L('নষ্ট হিসাবে বাদ দিন','Write off as damaged')}</button></div></div>`
+  :(R().adj?`<div class="card"><div class="row"><label>${L('ঔষধ ও ব্যাচ','Medicine & batch')}<select id="adb">${M.flatMap(m=>m.b.filter(b=>b.e>0).map(b=>`<option value="${m.id}|${b.no}">${m.n} · ${b.no} (${L('সিস্টেমে','system')} ${b.q})</option>`)).join('')}</select></label><label>${L('গোনা পরিমাণ (পিস)','Counted quantity (pieces)')}<input id="adq" type="number" min="0"></label>
+   <label>${L('কারণ','Reason')}<select id="adr"><option value="">— ${L('বেছে নিন','choose')} —</option>${ADR.map((r,k)=>`<option value="${k}">${N(r)}</option>`).join('')}</select></label></div><div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn p" data-act="adj">${L('সমন্বয় করুন','Adjust stock')}</button></div></div>`:lockBox(L('স্টক সমন্বয়ের অনুমতি শুধু মালিক ও ম্যানেজারের।','Only the owner and manager can adjust stock.')))}
+  <div class="card" style="margin-top:14px"><h3>${L('সাম্প্রতিক ফেরত ও সমন্বয়','Recent returns & adjustments')}</h3>${S.returns.length?`<div class="tw"><table><tr><th>${L('সময়','Time')}</th><th>${L('ধরন','Type')}</th><th>${L('বিবরণ','Details')}</th><th class="num">${L('টাকা','Amount')}</th></tr>${S.returns.map(r=>`<tr><td>${r[0]}</td><td>${N(r[1])}</td><td>${NE(r[2])}</td><td class="num">${r[3]}</td></tr>`).join('')}</table></div>`:`<p class="mute" style="margin:0">${L('এখনো কিছু হয়নি — উপরের যেকোনো ট্যাব থেকে চেষ্টা করুন।','Nothing yet — try any tab above.')}</p>`}</div>`;
+};
+
+const DEN=[1000,500,200,100,50,20,10,5,2,1];let den={};
+const expTotal=()=>EXP.reduce((s,e)=>s+e.a,0);
+const expected=()=>S.opening+T.m.cash+T.dueColl-T.refund-expTotal()-T.supCash;
+V.dayclose=()=>{
+  const ex=expTotal(),exp=expected();
+  const cnt=Object.keys(den).length?DEN.reduce((s,d)=>s+d*(+den[d]||0),0):S.counted;const diff=cnt==null?null:cnt-exp;
+  return `<div class="vh"><div><h2>${L('দিন শেষের হিসাব ও খরচ','Day-end cash & expenses')}</h2><p>${S.closed?`<span class="tag g">${L('আজকের হিসাব বন্ধ হয়েছে','Today is closed')}</span>`:L('কাউন্টার ১','Counter 1')+' · '+NE(S.user)}</p></div></div>
+  <div class="grid g2"><div class="card"><h3>${L('ক্যাশের হিসাব','Cash calculation')}</h3>
+   <label>${L('দিনের শুরুতে খুচরা টাকা (Opening cash)','Opening cash (float)')}<input type="number" id="open" value="${S.opening}" ${S.closed?'disabled':''}></label>
+   <div class="tw" style="margin-top:10px"><table>
+   <tr><td>+ ${L('নগদ বিক্রি','Cash sales')}</td><td class="num">${tk(T.m.cash)}</td></tr><tr><td>+ ${L('বাকি আদায় (নগদ)','Dues collected (cash)')}</td><td class="num">${tk(T.dueColl)}</td></tr>
+   <tr><td>− ${L('ফেরত দেওয়া টাকা','Refunds paid')}</td><td class="num">${tk(T.refund,2)}</td></tr><tr><td>− ${L('দোকানের খরচ (নগদ)','Shop expenses (cash)')}</td><td class="num">${tk(ex)}</td></tr><tr><td>− ${L('সাপ্লায়ারকে নগদ','Cash paid to suppliers')}</td><td class="num">${tk(T.supCash)}</td></tr>
+   <tr><td><b>${L('প্রত্যাশিত ক্যাশ','Expected cash')}</b></td><td class="num"><b>${tk(exp,2)}</b></td></tr></table></div>
+   <h3 style="margin-top:14px">${L('গোনা ক্যাশ — নোট অনুযায়ী','Counted cash — by note')}</h3><div class="den">${DEN.map(d=>`<label>৳${d} ×<input type="number" min="0" data-den="${d}" value="${den[d]||''}" ${S.closed?'disabled':''}></label>`).join('')}</div>
+   <div class="tot" style="margin-top:10px"><div><span>${L('গোনা ক্যাশ','Counted cash')}</span><b>${cnt==null?'—':tk(cnt)}</b></div><div class="${diff==null?'':diff===0?'ok':'red'}" style="font-weight:700"><span>${L('পার্থক্য','Difference')}</span><span>${diff==null?'—':(diff>0?'+':'')+tk(diff,2)}</span></div></div>
+   ${diff?`<label style="margin-top:8px">${L('পার্থক্যের কারণ (বাধ্যতামূলক)','Reason for difference (required)')}<input id="why" placeholder="${L('যেমন: খুচরা ফেরত দিতে ভুল','e.g. wrong change given')}"></label>`:''}
+   <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" data-act="fillcnt" ${S.closed?'disabled':''}>${L('নমুনা গণনা বসান','Fill sample count')}</button><button class="btn p" data-act="closeday" ${S.closed||cnt==null?'disabled':''}>${L('দিন বন্ধ ও সারসংক্ষেপ','Close day & summary')}</button></div></div>
+  <div class="grid" style="align-content:start"><div class="card"><h3>${L('পেমেন্ট পদ্ধতি অনুযায়ী আজকের মোট','Today\'s totals by payment method')}</h3>${Object.keys(PM).map(k=>`<div class="hbar"><span>${N(PM[k])}</span><span class="t"><i style="width:${100*T.m[k]/Math.max(...Object.values(T.m),1)}%"></i></span><b class="num">${tk(T.m[k])}</b></div>`).join('')}</div>
+   <div class="card"><h3>${L('দোকানের খরচ','Shop expenses')}</h3><div class="row"><label>${L('খাত','Category')}<select id="exc">${EXC.map((c,k)=>`<option value="${k}">${N(c)}</option>`).join('')}</select></label><label>${L('টাকা','Amount')}<input type="number" id="exa" min="1"></label><label>${L('নোট','Note')}<input id="exn"></label><button class="btn p" data-act="addexp" style="flex:0 0 auto">${L('যোগ','Add')}</button></div>
+   <div class="tw" style="margin-top:10px"><table><tr><th>${L('সময়','Time')}</th><th>${L('খাত','Category')}</th><th>${L('নোট','Note')}</th><th class="num">${L('টাকা','Amount')}</th></tr>${EXP.map(e=>`<tr><td>${e.t}</td><td>${N(EXC[e.c])}</td><td>${NE(e.n)}</td><td class="num">${tk(e.a)}</td></tr>`).join('')}</table></div></div></div></div>`;
+};
+
+let repTab='today';
+V.reports=()=>{
+  if(!R().rep)return lock(L('রিপোর্ট','Reports'),L('রিপোর্ট ও লাভ শুধু মালিক ও ম্যানেজার দেখতে পারেন।','Only the owner and manager can see reports and profit.'));
+  const isT=repTab==='today';const ex=expTotal();
+  const sales=isT?T.sales:MON.sales+T.sales,cogs=isT?T.cogs:MON.cogs+T.cogs,exps=isT?ex:MON.exp+ex,loss=isT?0:S.losses,gp=sales-cogs,np=gp-exps-loss;
+  const items=M.map(m=>({m,sold:m.s30,rev:m.s30*mrpOf(m),pr:m.s30*(mrpOf(m)-(sell(m)[0]||m.b[0]).cost)})).sort((a,b)=>b.pr-a.pr);const ip=Math.max(...items.map(i=>i.pr),1);
+  const cos=CO.map((n,i)=>{const it=items.filter(x=>x.m.c===i);return[N(n),it.reduce((s,x)=>s+x.rev,0),it.reduce((s,x)=>s+x.pr,0)]});
+  const sv=M.reduce((a,m)=>{sell(m).forEach(b=>{a[0]+=b.q*b.cost;a[1]+=b.q*b.mrp});return a},[0,0]);
+  const dead=M.filter(m=>!m.s30);
+  return `<div class="vh"><div><h2>${L('রিপোর্ট ও লাভ-ক্ষতি','Reports & profit/loss')}</h2><p>${L('প্রকৃত ক্রয়মূল্য (ব্যাচভিত্তিক) ধরে হিসাব','Calculated on true batch-wise cost')}</p></div><span class="sp"></span><button class="btn" data-act="csv">${L('Excel-এর জন্য কপি','Copy for Excel')}</button><button class="btn" data-act="printrep">${L('প্রিন্ট / PDF','Print / PDF')}</button></div>
+  <div class="tabs"><button class="${isT?'on':''}" data-rp="today">${L('আজ','Today')}</button><button class="${isT?'':'on'}" data-rp="month">${L('এই মাস','This month')}</button></div>
+  <div class="grid g3"><div class="card kpi"><div class="l">${L('বিক্রি','Sales')}</div><div class="v">${tk(sales)}</div><div class="s mute">${L('ক্রয়','Purchases')} ${tk(isT?0:MON.purch)}</div></div>
+  <div class="card kpi"><div class="l">${L('প্রকৃত লাভ (বিক্রি − বিক্রিত মালের ক্রয়মূল্য)','Gross profit (sales − cost of goods sold)')}</div><div class="v ok">${tk(gp)}</div><div class="s mute">${L('মার্জিন','Margin')} ${(100*gp/sales).toFixed(1)}%</div></div>
+  <div class="card kpi"><div class="l">${L('নিট লাভ (খরচ ও নষ্ট মাল বাদে)','Net profit (after expenses & losses)')}</div><div class="v">${tk(np)}</div><div class="s mute">${L('খরচ','Expenses')} ${tk(exps)} · ${L('লোকসান','Losses')} ${tk(loss)}</div></div></div>
+  <div class="grid g2" style="margin-top:14px"><div class="card"><h3>${L('ঔষধভিত্তিক লাভ (৩০ দিন)','Profit by medicine (30 days)')}</h3>${items.slice(0,7).map(i=>`<div class="hbar"><span>${i.m.n}</span><span class="t"><i style="width:${100*i.pr/ip}%"></i></span><b class="num">${tk(i.pr)}</b></div>`).join('')}</div>
+  <div class="card"><h3>${L('কোম্পানিভিত্তিক (৩০ দিন)','By company (30 days)')}</h3><div class="tw"><table><tr><th>${L('কোম্পানি','Company')}</th><th class="num">${L('বিক্রি','Sales')}</th><th class="num">${L('লাভ','Profit')}</th></tr>${cos.map(c=>`<tr><td>${c[0]}</td><td class="num">${tk(c[1])}</td><td class="num">${tk(c[2])}</td></tr>`).join('')}</table></div></div>
+  <div class="card"><h3>${L('বর্তমান স্টকের মূল্য','Current stock value')}</h3><div class="grid g2"><div class="kpi"><div class="l">${L('ক্রয়মূল্যে','At cost')}</div><div class="v">${tk(sv[0])}</div></div><div class="kpi"><div class="l">${L('MRP-তে','At MRP')}</div><div class="v">${tk(sv[1])}</div></div></div><p class="mute" style="margin:8px 0 0">${L('মেয়াদোত্তীর্ণ ব্যাচ বাদে।','Excluding expired batches.')}</p></div>
+  <div class="card"><h3>${L('বেশি বিক্রিত ও অবিক্রিত','Best sellers & unsold')}</h3><div class="tw"><table><tr><th>${L('সবচেয়ে বেশি বিক্রি','Top sellers')}</th><th class="num">${L('পিস/৩০ দিন','Pieces/30 days')}</th></tr>${items.slice().sort((a,b)=>b.sold-a.sold).slice(0,3).map(i=>`<tr><td>${i.m.n}</td><td class="num">${i.sold}</td></tr>`).join('')}</table></div>
+   ${dead.map(m=>`<div class="msg a">${L(`Dead stock: ${m.n} — ${m.ls||0} দিন বিক্রি নেই, স্টক ${stockQ(m)} (${tk(sell(m).reduce((s,b)=>s+b.q*b.cost,0))} আটকে আছে)`,`Dead stock: ${m.n} — no sale for ${m.ls||0} days, stock ${stockQ(m)} (${tk(sell(m).reduce((s,b)=>s+b.q*b.cost,0))} tied up)`)}</div>`).join('')}</div>
+  <div class="card"><h3>${L('কর্মচারীভিত্তিক বিক্রি (আজ)','Sales by employee (today)')}</h3><div class="tw"><table><tr><th>${L('নাম','Name')}</th><th>${L('ভূমিকা','Role')}</th><th class="num">${L('বিল','Bills')}</th><th class="num">${L('বিক্রি','Sales')}</th></tr>${EMP.map(e=>`<tr><td>${N(e[0])}</td><td>${N(e[1])}</td><td class="num">${e[2]}</td><td class="num">${tk(e[3])}</td></tr>`).join('')}</table></div></div></div>`;
+};
+
+V.security=()=>{
+  if(!R().users)return lock(L('ব্যবহারকারী ও নিরাপত্তা','Users & security'),L('এই অংশ শুধু মালিক দেখতে পারেন।','Only the owner can see this section.'));
+  const P=[[['বিক্রি করা','Make sales'],1,1,1,1],[['ডিসকাউন্ট সীমা','Discount limit'],'100%','10%','5%','2%'],[['ক্রয় এন্ট্রি','Purchase entry'],1,1,1,0],[['গ্রাহকের ফেরত','Customer returns'],1,1,1,0],[['স্টক সমন্বয়','Stock adjustment'],1,1,0,0],[['ক্রয়মূল্য দেখা','See cost prices'],1,1,0,0],[['রিপোর্ট ও লাভ','Reports & profit'],1,1,0,0],[['ব্যবহারকারী ও সেটিংস','Users & settings'],1,0,0,0]];
+  const U=[[['মালিক','Owner'],['মালিক','Owner'],'01700-000000','—','g'],[RUBEL,CASHIER,'rubel',['কাউন্টার ১','Counter 1'],'g'],[SUMI,CASHIER,'sumi',['কাউন্টার ২','Counter 2'],'g'],[SUMON,PHARM,'sumon',['স্টোর','Store'],'n']];
+  return `<div class="vh"><div><h2>${L('ব্যবহারকারী, নিরাপত্তা ও ব্যাকআপ','Users, security & backup')}</h2><p>${L('উপরের "ভূমিকা" বদলে দেখুন কে কী করতে পারে','Change "Role" at the top to see who can do what')}</p></div></div>
+  <div class="grid g2"><div class="card"><h3>${L('দোকানের তথ্য (রসিদে ছাপা হবে)','Shop details (printed on receipts)')}</h3><div class="row"><label>${L('দোকানের নাম','Shop name')}<input id="shopName" value="${esc(S.shop)}"></label><label>${L('ঠিকানা','Address')}<input id="shopAddr" value="${esc(S.addr)}"></label></div><div class="row" style="margin-top:8px"><label>${L('ড্রাগ লাইসেন্স নম্বর','Drug licence no.')}<input id="shopLic" value="${esc(S.lic)}"></label><label>${L('ফোন','Phone')}<input id="shopPh" value="${esc(S.phone)}"></label></div></div>
+  <div class="card"><h3>${L('ব্যাকআপ','Backup')}</h3><div class="tw"><table><tr><td>${L('শেষ স্বয়ংক্রিয় ব্যাকআপ','Last automatic backup')}</td><td><b>${N(S.lastBackup)}</b></td></tr><tr><td>${L('কপি ১ — এই কম্পিউটার','Copy 1 — this computer')}</td><td><span class="tag g">${L('ঠিক আছে','OK')}</span></td></tr><tr><td>${L('কপি ২ — পেনড্রাইভ (E:)','Copy 2 — pen drive (E:)')}</td><td><span class="tag g">${L('ঠিক আছে','OK')}</span></td></tr><tr><td>${L('কপি ৩ — অনলাইন','Copy 3 — online')}</td><td>${S.online?`<span class="tag g">${L('সিঙ্ক হয়েছে','Synced')}</span>`:`<span class="tag a">${L('ইন্টারনেট এলে সিঙ্ক হবে','Will sync when online')}</span>`}</td></tr></table></div><button class="btn p" style="margin-top:10px" data-act="backup">${L('এখনই ব্যাকআপ নিন','Back up now')}</button></div>
+  <div class="card"><h3>${L('ব্যবহারকারী ও কাউন্টার','Users & counters')}</h3><div class="tw"><table><tr><th>${L('নাম','Name')}</th><th>${L('ভূমিকা','Role')}</th><th>${L('লগইন','Login')}</th><th>${L('কাউন্টার','Counter')}</th></tr>${U.map(u=>`<tr><td><b>${N(u[0])}</b></td><td>${N(u[1])}</td><td>${u[2]} · ••••••</td><td><span class="tag ${u[4]}">${N(u[3])}${u[4]==='g'?' · '+L('চালু','active'):''}</span></td></tr>`).join('')}</table></div></div>
+  <div class="card"><h3>${L('অনুমতি','Permissions')}</h3><div class="tw"><table><tr><th>${L('কাজ','Action')}</th>${Object.values(ROLES).map(r=>`<th>${N(r.l)}</th>`).join('')}</tr>${P.map(p=>`<tr><td>${N(p[0])}</td>${p.slice(1).map(v=>`<td>${v===1?'<span class="ok">✓</span>':v===0?'<span class="red">✕</span>':v}</td>`).join('')}</tr>`).join('')}</table></div></div>
+  <div class="card"><h3>${L('সম্পন্ন বিল — সুরক্ষিত','Completed bills — protected')}</h3><div class="tw"><table><tr><th>${L('বিল','Bill')}</th><th>${L('সময়','Time')}</th><th class="num">${L('টাকা','Amount')}</th><th></th></tr>${INV.slice(-5).reverse().map(i=>`<tr><td>${i.no}</td><td>${i.t}</td><td class="num">${tk(i.total,2)}</td><td style="white-space:nowrap"><button class="btn sm r" disabled title="${L('সম্পন্ন বিল মুছা যায় না','Completed bills cannot be deleted')}">${L('মুছুন','Delete')}</button> <button class="btn sm" data-go="returns" data-tab="sale" data-inv="${i.no}">${L('ফেরত','Return')}</button></td></tr>`).join('')}</table></div><p class="mute" style="margin:8px 0 0">${L('সম্পন্ন বিল কেউ মুছতে পারে না — ভুল হলে শুধু ফেরতের মাধ্যমে সংশোধন।','No one can delete a completed bill — mistakes are corrected only through a return.')}</p></div>
+  <div class="card"><h3>${L('কাজের রেকর্ড (Audit log)','Activity record (audit log)')}</h3><div class="tw"><table><tr><th>${L('সময়','Time')}</th><th>${L('কে','Who')}</th><th>${L('কাজ','Action')}</th><th>${L('বিবরণ','Details')}</th></tr>${S.audit.slice(0,12).map(a=>`<tr><td>${a.t}</td><td>${NE(a.u)}</td><td>${N(a.a)}</td><td>${NE(a.d)}</td></tr>`).join('')}</table></div></div></div>`;
+};
+
+const lockBox=t=>`<div class="card lock"><b>🔒 ${L('অনুমতি নেই','No permission')}</b><span class="mute">${t}</span></div>`;
+const lock=(h,t)=>`<div class="vh"><div><h2>${h}</h2></div></div>${lockBox(t)}<p class="mute" style="text-align:center">${L('উপরের "ভূমিকা" থেকে মালিক বেছে নিন।','Choose "Owner" in Role at the top.')}</p>`;
+
+/* ---------- chrome & routing ---------- */
+let cur='home';
+function chrome(){
+  if(S.shopDef){S.shop=L('শিফা ফার্মেসি','Shifa Pharmacy');S.addr=L('মিরপুর-১০, ঢাকা','Mirpur-10, Dhaka')}
+  document.documentElement.lang=lang;document.title=L('ফার্মেসি POS ডেমো','Pharmacy POS Demo');
+  $('#nav').innerHTML=NAV.map(([k,l,n])=>`<a href="#${k}" class="${k===cur?'on':''}" data-go="${k}"><span class="n">${lang==='bn'?'০১২৩৪৫৬৭৮৯'[n]||n:n}</span>${N(l)}${NEED[k]&&!R()[NEED[k]]?'<span class="lk">🔒</span>':''}</a>`).join('');
+  $('#vtitle').textContent=N(NAV.find(n=>n[0]===cur)[1]);$('#shopSide').textContent=S.shop;
+  $('#brandSub').textContent=L('POS ও ইনভেন্টরি','POS & Inventory');$('#foot').innerHTML=L('ডেমো সংস্করণ · নমুনা ডেটা','Demo version · sample data')+'<br>MSI Soft Solutions';
+  $('#roleLbl').textContent=L('ভূমিকা','Role');$('#featBtn').textContent=L('৬০টি ফিচার দেখুন','See all 60 features');
+  $('#role').innerHTML=Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k===S.role?'selected':''}>${N(v.l)}</option>`).join('');
+  $('#net').className='pill '+(S.online?'g':'a');$('#netTxt').textContent=S.online?L('অনলাইন · ব্যাকআপ সক্রিয়','Online · backup active'):L('ইন্টারনেট নেই — তবুও বিক্রি চলছে','No internet — sales still running');
+  $('#today').textContent=new Date().toLocaleDateString(L('bn-BD','en-GB'),{weekday:'long',day:'numeric',month:'long'});
+  document.querySelectorAll('.lang button').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));
+}
+function render(){
+  chrome();
+  const y=$('.main').scrollTop;const ae=document.activeElement;const aid=ae&&ae.id;const ad=ae&&ae.dataset&&Object.keys(ae.dataset).length?Object.entries(ae.dataset).map(([k,v])=>`[data-${k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())}="${v}"]`).join(''):'';const sel=ae&&ae.selectionStart;
+  $('#view').innerHTML=V[cur]();
+  const back=aid?document.getElementById(aid):ad?$('#view '+ad):null;if(back&&back.tagName==='INPUT'){back.focus();try{if(sel!=null)back.setSelectionRange(sel,sel)}catch(e){}}
+  $('.main').scrollTop=y;
+}
+function go(v,tab){if(!V[v])v='home';cur=v;if(tab){if(v==='stock')stockTab=tab;if(v==='returns')rTab=tab}if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);render();$('.main').scrollTop=0}
+window.addEventListener('hashchange',()=>go(location.hash.slice(1)));
+
+/* ---------- events ---------- */
+const resetPay=()=>{S.pay={cash:0,bkash:0,bkashRef:'',nagad:0,rocket:0,card:0}};
+document.addEventListener('click',e=>{
+  const lb=e.target.closest('[data-lang]');if(lb){lang=lb.dataset.lang;try{localStorage.setItem('pmsLang',lang)}catch(x){}render();return}
+  const g=e.target.closest('[data-go]');if(g){e.preventDefault();if(g.dataset.inv)rInv=g.dataset.inv;close();go(g.dataset.go,g.dataset.tab);return}
+  const ad=e.target.closest('[data-add]');if(ad){if(ad.dataset.add)addItem(+ad.dataset.add);const q=$('#q');if(q)q.value='';const s=$('#sug');if(s)s.hidden=true;return}
+  if(e.target.id==='modal'){close();return}
+  const t=e.target.closest('[data-stab],[data-ptab],[data-rtab],[data-rp]');
+  if(t){if(t.dataset.stab)stockTab=t.dataset.stab;if(t.dataset.ptab)pTab=t.dataset.ptab;if(t.dataset.rtab)rTab=t.dataset.rtab;if(t.dataset.rp)repTab=t.dataset.rp;render();return}
+  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,i=+b.dataset.i,id=+b.dataset.id;
+  const A={
+   close,
+   rm:()=>{S.cart.splice(i,1);render()},
+   scan:()=>{const pool=M.filter(m=>stockQ(m));const m=pool[Math.floor(Math.random()*pool.length)];toast([`স্ক্যান: ${m.bc} → ${m.n}`,`Scanned: ${m.bc} → ${m.n}`]);addItem(m.id)},
+   exact:()=>{resetPay();S.pay.cash=totals().net;render()},
+   hold:()=>{if(!S.cart.length)return;S.held.push({cart:S.cart,cust:S.cust});S.cart=[];S.cust=0;S.disc=0;S.rx=false;toast(['বিল হোল্ডে রাখা হলো','Bill put on hold']);render()},
+   resume:()=>{if(S.cart.length)S.held.push({cart:S.cart,cust:S.cust});const h=S.held.splice(i,1)[0];S.cart=h.cart;S.cust=h.cust;render()},
+   clear:()=>{S.cart=[];S.disc=0;S.rx=false;resetPay();render()},
+   discmax:()=>{S.disc=Math.floor(totals().sub*R().disc/100);render()},
+   done,
+   batches:()=>{openMed=openMed===id?null:id;render()},
+   newmed:()=>modal(`<h3>${L('নতুন ঔষধ','New medicine')}</h3><div class="row"><label>${L('ব্র্যান্ড নাম','Brand name')}<input id="nm" value="Zinco 20"></label><label>${L('জেনেরিক ও শক্তি','Generic & strength')}<input id="ng" value="Zinc Sulphate 20mg"></label></div><div class="row" style="margin-top:8px"><label>${L('ধরন','Form')}<select id="nf"><option value="0">${N(TAB)}</option><option value="1">${N(CAP)}</option><option value="2">${N(SYR)}</option></select></label><label>${L('কোম্পানি','Company')}<select id="nc">${CO.map((c,k)=>`<option value="${k}">${N(c)}</option>`).join('')}</select></label></div><div class="row" style="margin-top:8px"><label>${L('১ পাতায় কত পিস','Pieces per strip')}<input id="ns" type="number" value="10"></label><label>${L('১ বক্সে কত পাতা','Strips per box')}<input id="nb" type="number" value="10"></label><label>${L('র‍্যাক','Rack')}<input id="nr" value="A-5"></label><label>${L('ন্যূনতম স্টক','Minimum stock')}<input id="nmin" type="number" value="50"></label></div><label style="display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--ink)"><input type="checkbox" id="nrx" style="width:20px;min-height:20px"> ${L('প্রেসক্রিপশন লাগে (Rx)','Prescription required (Rx)')}</label><div class="act">${cancel()}<button class="btn p" data-act="savemed">${L('সংরক্ষণ','Save')}</button></div>`),
+   savemed:()=>{const n=$('#nm').value.trim();if(!n){toast(['নাম লিখুন','Enter a name']);return}if(M.some(m=>m.n.toLowerCase()===n.toLowerCase())){toast(['এই নামে ঔষধ আগেই আছে','A medicine with this name already exists']);return}
+     const f=+$('#nf').value;const isT=f!==2;M.push({id:M.length+1,n,g:$('#ng').value,f:[TAB,CAP,SYR][f],c:+$('#nc').value,u:[tb,cp,bt][f],st:isT?+$('#ns').value||1:1,bx:isT?+$('#nb').value||1:1,rk:$('#nr').value,min:+$('#nmin').value||0,bc:'',rx:$('#nrx').checked?1:0,ab:0,cold:0,s30:0,ls:0,b:[]});log(['নতুন ঔষধ','New medicine'],n);close();toast([n+' যোগ হয়েছে — ক্রয় এন্ট্রিতে ব্যাচ যোগ করুন',n+' added — add batches via purchase entry']);render()},
+   import:()=>modal(`<h3>${L('Excel/CSV থেকে ঔষধ তোলা','Import medicines from Excel/CSV')}</h3><p>${L('কলাম: ব্র্যান্ড, জেনেরিক, কোম্পানি, পাতায় পিস, বক্সে পাতা, র‍্যাক','Columns: brand, generic, company, pieces per strip, strips per box, rack')}</p><input type="file" id="csvf" accept=".csv,.txt"><div id="csvp" class="mute" style="margin-top:8px">${L('ফাইল না থাকলে নমুনা ফাইল দিয়ে দেখুন।','No file? Try the sample file.')}</div><div class="act">${cancel()}<button class="btn p" data-act="csvsample">${L('নমুনা ফাইল তুলুন','Import sample file')}</button></div>`),
+   csvsample:()=>{[['Cetiz 10','Cetirizine 10mg',2,10,10,'A-3'],['Domi 10','Domperidone 10mg',1,10,10,'B-1'],['Monte 10','Montelukast 10mg',0,10,3,'A-6']].forEach(r=>{if(!M.some(m=>m.n===r[0]))M.push({id:M.length+1,n:r[0],g:r[1],f:TAB,c:r[2],u:tb,st:r[3],bx:r[4],rk:r[5],min:30,bc:'',rx:0,ab:0,cold:0,s30:0,ls:0,b:[]})});log(['Excel ইমপোর্ট','Excel import'],'3');close();toast(['3টি ঔষধ তালিকায় যোগ হয়েছে','3 medicines added to the list']);stockTab='all';render()},
+   padd:()=>{PL.lines.push({m:3,b:'',e:'',mrp:6.5,q:1,f:0,tp:600,d:0});render()},
+   pdel:()=>{PL.lines.splice(i,1);render()},
+   post:()=>{const c=pcalc();if(S.perr||!c.L.length)return;c.L.forEach(x=>{const e=parseE(x.l.e);const days=dd(e);const ex=x.m.b.find(b=>b.no===x.l.b);
+      if(ex){const q=ex.q+x.pcs;ex.cost=r2((ex.q*ex.cost+x.pcs*x.cpp)/q);ex.q=q}else x.m.b.push({no:x.l.b||'NEW',e:days,ex:e,mrp:+x.l.mrp,cost:r2(x.cpp),q:x.pcs});PH.push({m:x.m.id,s:+PL.sup,d:0,c:r2(x.cpp)})});
+      const s=SUP.find(s=>s.id==PL.sup);s.due+=c.total-PL.paid;s.led.push([[PL.inv+' ক্রয়',PL.inv+' purchase'],c.total,PL.paid]);T.supCash+= +PL.paid;PLD.push({s:+PL.sup,inv:PL.inv});log(['ক্রয় পোস্ট','Purchase posted'],`${PL.inv} · ${tk(c.total,2)}`);toast(['ইনভয়েস পোস্ট হয়েছে — স্টক ও পাওনা হালনাগাদ','Invoice posted — stock and payables updated']);PL.inv=PL.inv.replace(/\d+$/,n=>+n+1);PL.paper='';render()},
+   spay:()=>{const s=SUP.find(x=>x.id===id);modal(`<h3>${N(s.n)} — ${L('পরিশোধ','Payment')}</h3><p>${L('বর্তমান পাওনা','Current payable')} <b>${tk(s.due)}</b> · ${L('প্রতিনিধি','Rep.')} ${N(s.rep)} (${s.ph})</p><div class="row"><label>${L('টাকা','Amount')}<input id="spa" type="number" value="${Math.min(10000,s.due)}"></label><label>${L('পদ্ধতি','Method')}<select id="spm"><option value="cash">${L('নগদ','Cash')}</option><option value="bank">${L('ব্যাংক','Bank')}</option><option value="bkash">${L('বিকাশ','bKash')}</option></select></label></div><div class="act">${cancel()}<button class="btn p" data-act="spaydo" data-id="${s.id}">${L('পরিশোধ করুন','Pay')}</button></div>`)},
+   spaydo:()=>{const s=SUP.find(x=>x.id===id);const v=Math.min(+$('#spa').value||0,s.due);if(v<=0)return;const mt=$('#spm');s.due-=v;s.led.push([[`পরিশোধ (${mt.options[mt.selectedIndex].text})`,`Payment (${mt.options[mt.selectedIndex].text})`],0,v]);if(mt.value==='cash')T.supCash+=v;log(['সাপ্লায়ার পরিশোধ','Supplier payment'],`${N(s.n)} · ${tk(v)}`);close();toast(['পরিশোধ রেকর্ড হয়েছে','Payment recorded']);render()},
+   sled:()=>{const s=SUP.find(x=>x.id===id);let bal=0;modal(`<h3>${N(s.n)} — ${L('লেজার','Ledger')}</h3><div class="tw"><table><tr><th>${L('বিবরণ','Details')}</th><th class="num">${L('ক্রয়','Purchase')}</th><th class="num">${L('পরিশোধ/ক্রেডিট','Paid/credit')}</th><th class="num">${L('ব্যালান্স','Balance')}</th></tr>${s.led.map(l=>{bal+=l[1]-l[2];return `<tr><td>${NE(l[0])}</td><td class="num">${l[1]?tk(l[1],2):''}</td><td class="num">${l[2]?tk(l[2],2):''}</td><td class="num">${tk(bal,2)}</td></tr>`}).join('')}</table></div>${okBtn()}`)},
+   ordcopy:()=>{const c=+b.dataset.c;copy(`${S.shop} — ${N(CO[c])} ${L('অর্ডার','order')}\n`+M.filter(m=>m.c===c&&stockQ(m)<m.min).map(m=>`${m.n}: ${Math.max(1,Math.ceil((m.min*2-stockQ(m))/(m.st*m.bx)))} ${L('বক্স','boxes')}`).join('\n'))},
+   newcust:()=>modal(`<h3>${L('নতুন গ্রাহক','New customer')}</h3><div class="row"><label>${L('নাম','Name')}<input id="cn"></label><label>${L('মোবাইল','Mobile')}<input id="cp" placeholder="01XXX-XXXXXX"></label><label>${L('বাকির সীমা','Credit limit')}<input id="cl" type="number" value="3000"></label></div><div class="act">${cancel()}<button class="btn p" data-act="savecust">${L('সংরক্ষণ','Save')}</button></div>`),
+   savecust:()=>{const n=$('#cn').value.trim(),p=$('#cp').value.trim();if(!n||!p){toast(['নাম ও মোবাইল লিখুন','Enter name and mobile']);return}if(C.some(c=>c.ph===p)){toast(['এই মোবাইল নম্বরে গ্রাহক আগেই আছে','A customer with this mobile already exists']);return}C.push({id:C.length,n,ph:p,due:0,lim:+$('#cl').value||0,od:0,led:[]});log(['নতুন গ্রাহক','New customer'],n);close();render()},
+   coll:()=>{const c=C[id];modal(`<h3>${NE(c.n)} — ${L('বাকি আদায়','Collect due')}</h3><p>${L('বর্তমান বাকি','Current due')} <b>${tk(c.due)}</b></p><div class="row"><label>${L('টাকা','Amount')}<input id="ca" type="number" value="${c.due}"></label><label>${L('পদ্ধতি','Method')}<select id="cm">${['cash','bkash','nagad'].map(k=>`<option value="${k}">${N(PM[k])}</option>`).join('')}</select></label></div><div class="act">${cancel()}<button class="btn p" data-act="colldo" data-id="${c.id}">${L('আদায় করুন','Collect')}</button></div>`)},
+   colldo:()=>{const c=C[id];const v=Math.min(+$('#ca').value||0,c.due);if(v<=0)return;c.due-=v;c.led.push([['আদায়','Collection'],0,v]);if(!c.due)c.od=0;if($('#cm').value==='cash')T.dueColl+=v;else T.m[$('#cm').value]+=v;log(['বাকি আদায়','Due collected'],`${N(c.n)} · ${tk(v)}`);close();toast(['আদায় হয়েছে — রসিদ প্রিন্ট হবে','Collected — receipt will print']);render()},
+   stmt:()=>{const c=C[id];let bal=0;modal(`<h3>${L('বাকির স্টেটমেন্ট','Due statement')}</h3><div class="rcpt" style="max-width:none"><div class="c"><b>${esc(S.shop)}</b><br>${esc(S.addr)}</div><hr>${L('গ্রাহক','Customer')}: ${NE(c.n)} · ${esc(c.ph)}<br>${L('তারিখ','Date')}: ${dt()}<hr><table><tr><th>${L('বিবরণ','Details')}</th><th style="text-align:right">${L('বাকি','Due')}</th><th style="text-align:right">${L('আদায়','Paid')}</th><th style="text-align:right">${L('ব্যালান্স','Balance')}</th></tr>${c.led.map(l=>{bal+=l[1]-l[2];return `<tr><td>${NE(l[0])}</td><td style="text-align:right">${l[1]?l[1].toFixed(2):''}</td><td style="text-align:right">${l[2]?l[2].toFixed(2):''}</td><td style="text-align:right">${bal.toFixed(2)}</td></tr>`}).join('')||`<tr><td colspan="4">${L('কোনো লেনদেন নেই','No transactions')}</td></tr>`}</table><hr><b>${L('মোট বাকি','Total due')}: ${tk(c.due,2)}</b></div>${okBtn()}`)},
+   sret:()=>{const inv=INV.find(x=>x.no===rInv);const sub=inv.items.reduce((s,it)=>s+it.qty*it.price,0);let refund=0,n=0;
+     inv.items.forEach((it,k)=>{const q=Math.min(+($('#rq'+k).value)||0,it.qty-(it.rq||0));if(!q)return;const m=med(it.m);let pcs=q*fac(m,it.unit);const ok=$('#rc'+k).value==='ok';
+      const amt=q*it.price*(1-(sub?inv.disc/sub:0));refund+=amt;n++;it.rq=(it.rq||0)+q;
+      it.al.forEach(a=>{if(!pcs)return;const take=Math.min(pcs,a[1]);pcs-=take;const btc=m.b.find(x=>x.no===a[0]);if(ok&&btc&&btc.e>0){btc.q+=take;T.cogs-=take*a[2]}else{S.losses+=take*a[2]}});
+      S.returns.unshift([now(),['গ্রাহকের ফেরত','Customer return'],[`${inv.no} · ${m.n} ${q} ${uname(m,it.unit)} · ${ok?'স্টকে ফেরত':'লোকসান'}`,`${inv.no} · ${m.n} ${q} ${uname(m,it.unit)} · ${ok?'back to stock':'loss'}`],tk(amt,2)])});
+     if(!n){toast(['ফেরত পরিমাণ লিখুন','Enter a return quantity']);return}refund=r2(refund);if(inv.due&&inv.cu){const c=C[inv.cu];const cr=Math.min(c.due,refund);c.due-=cr;c.led.push([[inv.no+' ফেরত',inv.no+' return'],0,cr]);refund-=cr}
+     T.sales-=refund;T.refund+=refund;log(['গ্রাহকের ফেরত','Customer return'],`${inv.no} · ${tk(refund,2)}`);toast([`ফেরত দিন ${tk(refund,2)}`,`Refund ${tk(refund,2)}`]);render()},
+   pret:()=>{const m=med(+b.dataset.m),btc=m.b.find(x=>x.no===b.dataset.b),s=SUP.find(x=>x.c===m.c);const cr=r2(btc.q*btc.cost);s.due=Math.max(0,s.due-cr);s.led.push([[`ফেরত ${m.n} ${btc.no}`,`Return ${m.n} ${btc.no}`],0,cr]);S.returns.unshift([now(),['কোম্পানিকে ফেরত','Return to company'],`${m.n} ${btc.no} · ${btc.q} pcs · ${N(s.n)}`,tk(cr,2)]);log(['কোম্পানিকে ফেরত','Return to company'],`${m.n} ${btc.no}`);btc.q=0;toast([`${N(s.n)}-এর পাওনা থেকে ${tk(cr,2)} ক্রেডিট`,`${tk(cr,2)} credited against ${N(s.n)}`]);render()},
+   woff:()=>{const m=med(+b.dataset.m),btc=m.b.find(x=>x.no===b.dataset.b);const l=r2(btc.q*btc.cost);S.losses+=l;S.returns.unshift([now(),['মেয়াদোত্তীর্ণ বাদ','Expired write-off'],`${m.n} ${btc.no} · ${btc.q} pcs`,tk(l,2)]);log(['মেয়াদোত্তীর্ণ বাদ','Expired write-off'],`${m.n} ${btc.no}`);btc.q=0;render()},
+   dmg:()=>{const[mid,bn]=$('#dmb').value.split('|');const m=med(+mid),btc=m.b.find(x=>x.no===bn);const q=Math.min(+$('#dmq').value||0,btc.q);if(!q)return;const rs=DMR[+$('#dmr').value];btc.q-=q;const l=r2(q*btc.cost);S.losses+=l;S.returns.unshift([now(),['নষ্ট মাল','Damaged'],[`${m.n} ${bn} · ${q} পিস · ${rs[0]}`,`${m.n} ${bn} · ${q} pcs · ${rs[1]}`],tk(l,2)]);log(['নষ্ট মাল বাদ','Damage write-off'],[`${m.n} ${q} পিস (${rs[0]})`,`${m.n} ${q} pcs (${rs[1]})`]);toast(['লোকসান হিসাবে রেকর্ড হয়েছে','Recorded as a loss']);render()},
+   adj:()=>{const[mid,bn]=$('#adb').value.split('|');const m=med(+mid),btc=m.b.find(x=>x.no===bn);const q=$('#adq').value;if(q===''){toast(['গোনা পরিমাণ লিখুন','Enter the counted quantity']);return}if($('#adr').value===''){toast(['কারণ বেছে নিন — কারণ ছাড়া সমন্বয় হবে না','Choose a reason — no adjustment without one']);return}
+     const rs=ADR[+$('#adr').value];const d=+q-btc.q;if(d<0)S.losses+=-d*btc.cost;S.returns.unshift([now(),['স্টক সমন্বয়','Stock adjustment'],[`${m.n} ${bn}: ${btc.q} → ${q} (${rs[0]})`,`${m.n} ${bn}: ${btc.q} → ${q} (${rs[1]})`],tk(d*btc.cost,2)]);log(['স্টক সমন্বয়','Stock adjustment'],[`${m.n} ${bn}: ${btc.q} → ${q} · ${rs[0]}`,`${m.n} ${bn}: ${btc.q} → ${q} · ${rs[1]}`]);btc.q=+q;toast(['সমন্বয় হয়েছে','Stock adjusted']);render()},
+   addexp:()=>{const a=+$('#exa').value;if(!a){toast(['টাকা লিখুন','Enter an amount']);return}const c=+$('#exc').value;EXP.push({c,a,n:$('#exn').value,t:now()});log(['খরচ','Expense'],[`${EXC[c][0]} · ${tk(a)}`,`${EXC[c][1]} · ${tk(a)}`]);render()},
+   fillcnt:()=>{den={1000:6,500:12,200:5,100:20,50:10,20:8,10:5,5:2,2:3,1:4};render()},
+   closeday:()=>{const why=$('#why');if(why&&!why.value.trim()){toast(['পার্থক্যের কারণ লিখুন','Enter the reason for the difference']);why.focus();return}const ex=expTotal(),exp=expected();const cnt=DEN.reduce((s,d)=>s+d*(+den[d]||0),0);
+     S.closed=true;S.lastBackup=['আজ '+now(),'Today '+now()];log(['দিন বন্ধ','Day closed'],`${tk(cnt-exp,2)}${why?' · '+why.value:''}`);render();
+     modal(`<h3>${L('দিনের সারসংক্ষেপ','Day summary')}</h3><div class="rcpt"><div class="c"><b>${esc(S.shop)}</b><br>${L('দিনের সারসংক্ষেপ','Day summary')} · ${dt()}</div><hr><table><tr><td>${L('মোট বিল','Total bills')}</td><td style="text-align:right">${T.bills}</td></tr><tr><td>${L('মোট বিক্রি','Total sales')}</td><td style="text-align:right">${T.sales.toFixed(2)}</td></tr>${Object.keys(PM).map(k=>`<tr><td>&nbsp; ${N(PM[k])}</td><td style="text-align:right">${T.m[k].toFixed(2)}</td></tr>`).join('')}<tr><td>${L('বাকি আদায়','Dues collected')}</td><td style="text-align:right">${T.dueColl.toFixed(2)}</td></tr><tr><td>${L('খরচ','Expenses')}</td><td style="text-align:right">${ex.toFixed(2)}</td></tr><tr><td>${L('প্রত্যাশিত ক্যাশ','Expected cash')}</td><td style="text-align:right">${exp.toFixed(2)}</td></tr><tr><td>${L('গোনা ক্যাশ','Counted cash')}</td><td style="text-align:right">${cnt.toFixed(2)}</td></tr><tr><td><b>${L('পার্থক্য','Difference')}</b></td><td style="text-align:right"><b>${(cnt-exp).toFixed(2)}</b></td></tr></table><hr><div class="c">${L('ব্যাকআপ সম্পন্ন','Backup done')} · ${now()}</div></div>${okBtn()}`)},
+   csv:()=>copy(L('ঔষধ\tকোম্পানি\tবিক্রি (৩০ দিন, পিস)\tস্টক','Medicine\tCompany\tSold (30 days, pcs)\tStock')+'\n'+M.map(m=>`${m.n}\t${N(CO[m.c])}\t${m.s30}\t${stockQ(m)}`).join('\n')),
+   printrep:()=>toast(['আসল সফটওয়্যারে রিপোর্ট সরাসরি প্রিন্ট বা PDF হবে','In the real software, reports print or save as PDF directly']),
+   backup:()=>{S.lastBackup=['আজ '+now(),'Today '+now()];log(['ব্যাকআপ','Backup'],['হাতে নেওয়া ব্যাকআপ','Manual backup']);toast(['ব্যাকআপ সম্পন্ন — ৩টি কপি','Backup done — 3 copies']);render()}
+  };(A[a]||(()=>{}))();
+});
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.id==='q'){sug(t.value);return}
+  if(t.dataset.p){S.pay[t.dataset.p]=t.dataset.p==='bkashRef'?t.value:(+t.value||0);render();return}
+  if(t.id==='disc'){S.disc=+t.value||0;render();return}
+  if(t.dataset.f==='qty'||t.dataset.f==='price'){const l=S.cart[+t.dataset.i];l[t.dataset.f]=Math.max(t.dataset.f==='qty'?1:0,+t.value||0);render();return}
+  if(t.dataset.pl&&t.dataset.pl!=='sup'){PL[t.dataset.pl]=t.dataset.pl==='inv'||t.dataset.pl==='paper'?t.value:(+t.value||0);render();return}
+  if(t.dataset.lf&&t.dataset.lf!=='m'){PL.lines[+t.dataset.li][t.dataset.lf]=['b','e'].includes(t.dataset.lf)?t.value:(+t.value||0);render();return}
+  if(t.id==='sq'){stockQs=t.value;render();return}
+  if(t.id==='cq'){cq=t.value;render();return}
+  if(t.dataset.den){den[t.dataset.den]=t.value;render();return}
+  if(t.id==='open'){S.opening=+t.value||0;render();return}
+  if(['shopName','shopAddr','shopLic','shopPh'].includes(t.id)){S.shopDef=false;S[{shopName:'shop',shopAddr:'addr',shopLic:'lic',shopPh:'phone'}[t.id]]=t.value;$('#shopSide').textContent=S.shop;return}
+});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.f==='unit'){const l=S.cart[+t.dataset.i];const m=med(l.m);l.unit=t.value;l.price=r2(mrpOf(m)*fac(m,l.unit));render();return}
+  if(t.id==='cust'){S.cust=+t.value;render();return}
+  if(t.id==='rx'){S.rx=t.checked;render();return}
+  if(t.dataset.pl==='sup'){PL.sup=+t.value;render();return}
+  if(t.dataset.lf==='m'){const l=PL.lines[+t.dataset.li];l.m=+t.value;l.mrp=mrpOf(med(l.m));render();return}
+  if(t.id==='cmpm'){S.cmp=+t.value;render();return}
+  if(t.id==='rinv'){rInv=t.value;render();return}
+  if(t.id==='role'){S.role=t.value;S.user=t.value==='cashier'?RUBEL:t.value==='pharmacist'?SUMON:ROLES[S.role].l;log(['লগইন','Login'],ROLES[S.role].l);toast([N(ROLES[S.role].l)+' হিসেবে লগইন','Logged in as '+N(ROLES[S.role].l)]);render();return}
+  if(t.id==='csvf'&&t.files[0]){const r=new FileReader();r.onload=()=>{const rows=String(r.result).split(/\r?\n/).filter(Boolean);$('#csvp').textContent=L(`${rows.length}টি সারি পাওয়া গেছে। প্রথমটি: `,`${rows.length} rows found. First: `)+rows[0].slice(0,80)};r.readAsText(t.files[0])}
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){close();const s=$('#sug');if(s)s.hidden=true}
+  if(cur==='pos'){
+   if(e.key==='F12'){e.preventDefault();done()}
+   if(e.key==='F4'){e.preventDefault();$('[data-act=hold]')?.click()}
+   if(e.key==='/'&&document.activeElement.tagName!=='INPUT'){e.preventDefault();$('#q').focus()}
+   if(e.target.id==='q'){const box=$('#sug');const it=[...box.querySelectorAll('[data-add]')];let k=it.findIndex(x=>x.classList.contains('on'));
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!it.length)return;it[k]?.classList.remove('on');k=(k+(e.key==='ArrowDown'?1:-1)+it.length)%it.length;it[k].classList.add('on')}
+    if(e.key==='Enter'){e.preventDefault();const on=it[k]||it[0];if(on&&on.dataset.add){addItem(+on.dataset.add)}else if(on)toast(['স্টক নেই — বিকল্প বেছে নিন','Out of stock — choose an alternative'])}}
+  }
+});
+$('#net').addEventListener('click',()=>{S.online=!S.online;toast(S.online?['ইন্টারনেট ফিরেছে — অনলাইন ব্যাকআপ সিঙ্ক হলো','Back online — online backup synced']:['ইন্টারনেট নেই, কিন্তু বিক্রি, স্টক সব চলবে','No internet, but sales and stock keep working']);render()});
+$('#featBtn').addEventListener('click',()=>modal(`<h3>${L('৮টি মডিউলে ৬০টি ফিচার','60 features in 8 modules')}</h3><p class="mute" style="margin-top:0">${L('যেকোনো ফিচারে চাপ দিলে সংশ্লিষ্ট স্ক্রিন খুলবে।','Tap any feature to open its screen.')}</p><div class="feat">${FEAT.map(([v,h,fs])=>`<h4>${N(h)} <span class="tag b">${L(fs.length+'টি',fs.length)}</span></h4>${fs.map(f=>`<a href="#${v}" data-go="${v}">${N(f)}</a>`).join('')}`).join('')}</div>${okBtn()}`));
+log(['লগইন','Login'],['মালিক হিসেবে','as Owner']);log(['বিক্রি','Sale'],'S-01247 · ৳180.00');log(['ক্রয় পোস্ট','Purchase posted'],'AF-55790 · ৳18,400.00');
+go(location.hash.slice(1)||'home');
+}
+
+</script>
+</body>
+</html>
